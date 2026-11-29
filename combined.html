@@ -1,3 +1,4 @@
+
 <!doctype html>
 <html lang="en">
 <head>
@@ -92,6 +93,7 @@ a{color:#ffd32a}
 <div id="players" class="players"></div>
 <p class="small">Cards and calls sync through Firebase. Only the host can control the game.</p>
 </section>
+
 <section class="panel wallet-panel hidden" id="walletPanel">
   <div class="row">
     <button id="walletBackBtn" class="secondary">← Back to Bingo</button>
@@ -142,7 +144,7 @@ if(location.protocol==="file:"){
 <script type="module">
 import {initializeApp} from "https://www.gstatic.com/firebasejs/12.19.0/firebase-app.js";
 import {getAuth,signInAnonymously,onAuthStateChanged} from "https://www.gstatic.com/firebasejs/12.19.0/firebase-auth.js";
-import {getFirestore,doc,getDoc,setDoc,updateDoc,onSnapshot,collection,addDoc,serverTimestamp,runTransaction,getDocs,query,where} from "https://www.gstatic.com/firebasejs/12.19.0/firebase-firestore.js";
+import {getFirestore,doc,getDoc,setDoc,updateDoc,onSnapshot,collection,serverTimestamp,runTransaction} from "https://www.gstatic.com/firebasejs/12.19.0/firebase-firestore.js";
 
 /* CHU Bingo Firebase web configuration */
 const firebaseConfig={
@@ -182,12 +184,14 @@ function makeCard(){
   });
   return {cols:{B:cols[0],I:cols[1],N:cols[2],G:cols[3],O:cols[4]}};
 }
+
 function cardValue(card,c,r){
   if(!card)return undefined;
   const source=card.cols||card;
   const col=Array.isArray(source)?source[c]:source[colNames[c]];
   return col?.[r];
 }
+
 function cardHasWin(card,calls){
   if(!card)return false;
   const marked=v=>v==="FREE"||calls.includes(Number(v));
@@ -201,11 +205,16 @@ function cardHasWin(card,calls){
   if(Array.from({length:5},(_,i)=>i===2?"FREE":cardValue(card,4-i,i)).every(marked))return true;
   return false;
 }
-function cleanName(){return $("playerName").value.trim().slice(0,30)||"Player";}
+
+function cleanName(){
+  return $("playerName").value.trim().slice(0,30)||"Player";
+}
+
 function setStatus(s){
   if($("status"))$("status").textContent=s;
   if($("entryStatus"))$("entryStatus").textContent=s;
 }
+
 function friendlyError(e){
   if(e?.code==="permission-denied")return "Firebase rules blocked this action. Check your Firestore security rules.";
   if(e?.code==="auth/operation-not-allowed")return "Enable Anonymous sign-in in Firebase Authentication.";
@@ -215,6 +224,7 @@ function friendlyError(e){
   if(e?.code==="auth/billing-not-enabled")return "Firebase billing is not enabled for this service.";
   return e?.message||"Unknown error";
 }
+
 function showRoom(){
   $("entryPanel").classList.add("hidden");
   $("walletPanel").classList.add("hidden");
@@ -429,7 +439,7 @@ function syncAutoCaller(){
   if(!autoCallTimer){
     autoCallTimer=setInterval(async()=>{
       if(autoCallBusy)return;
-      if(!isHost||!roomData?.gameStarted||roomData?.gameWon){
+      if(!isHost||!roomData?.gameStarted||roomData.gameWon){
         syncAutoCaller();
         return;
       }
@@ -566,121 +576,109 @@ async function leaveRoom(){
   setStatus("Left room.");
 }
 
-
 /* CHU Bingo Wallet */
-let walletReturnToRoom = false;
+let walletReturnToRoom=false;
 
-function openWallet() {
-  walletReturnToRoom = !$("roomPanel").classList.contains("hidden");
+function openWallet(){
+  walletReturnToRoom=!$("roomPanel").classList.contains("hidden");
 
   $("entryPanel").classList.add("hidden");
   $("roomPanel").classList.add("hidden");
   $("walletPanel").classList.remove("hidden");
 
-  $("walletAccountState").textContent = user
-    ? "Account connected. Payo payment connection is pending."
-    : "Connecting to account…";
+  $("walletAccountState").textContent=user
+    ?"Account connected. Deposits use Payo checkout."
+    :"Connecting to account…";
 
-  $("walletHistory").textContent =
-  "Waiting for secure wallet transaction history.";
+  $("walletHistory").textContent=
+    "Verified transaction history is not connected yet.";
 }
 
-function closeWallet() {
+function closeWallet(){
   $("walletPanel").classList.add("hidden");
 
-  if (walletReturnToRoom && roomId) {
+  if(walletReturnToRoom&&roomId){
     $("roomPanel").classList.remove("hidden");
-  } else {
+  }else{
     $("entryPanel").classList.remove("hidden");
   }
 }
 
-function walletStatus(message) {
-  $("walletStatus").textContent = message;
+function walletStatus(message){
+  $("walletStatus").textContent=message;
 }
 
-async function requestWalletDemo(type) {
-  walletStatus(
-    "Payo backend is not connected yet. No payment has been made."
-  );
-}
-
-async function requestWalletDeposit() {
-  if (!user) {
+async function requestWalletDeposit(){
+  if(!user){
     walletStatus("Please wait for account connection.");
     return;
   }
 
-  const amount = Number($("depositAmount").value);
+  const amount=Number($("depositAmount").value);
 
-  if (!Number.isFinite(amount) || amount <= 0) {
-    walletStatus("Enter a valid deposit amount.");
+  if(!Number.isInteger(amount)||amount<1||amount>100000){
+    walletStatus("Enter a whole amount between 1 and 100000 ETB.");
     return;
   }
 
-  try {
+  const button=$("depositBtn");
+
+  try{
+    button.disabled=true;
     walletStatus("Connecting to Payo…");
 
-    const token = await user.getIdToken();
+    const token=await user.getIdToken();
 
-    const response = await fetch(
+    const response=await fetch(
       "https://chu-bingo-bot.bobitesfaye600.workers.dev/payo/create-order",
       {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          "Authorization": "Bearer " + token
+        method:"POST",
+        headers:{
+          "Content-Type":"application/json",
+          "Authorization":"Bearer "+token
         },
-        body: JSON.stringify({
-          amount: amount,
-          userId: user.uid
+        body:JSON.stringify({
+          amount:amount,
+          userId:user.uid
         })
       }
     );
 
-    const result = await response.json();
+    const responseText=await response.text();
+    let result;
 
-    if (!response.ok || !result.paymentUrl) {
-      throw new Error(result.error || "Payo could not create the payment.");
+    try{
+      result=JSON.parse(responseText);
+    }catch{
+      throw new Error("The payment server returned an invalid response. Please check the Worker.");
+    }
+
+    if(!response.ok||!result.paymentUrl){
+      throw new Error(result.error||"Payo could not create the payment.");
     }
 
     walletStatus("Opening Payo checkout…");
-    window.location.href = result.paymentUrl;
+    window.location.href=result.paymentUrl;
 
-  } catch (error) {
-    walletStatus("Payment setup failed: " + error.message);
+  }catch(error){
+    walletStatus("Payment setup failed: "+error.message);
+    button.disabled=false;
   }
 }
 
 $("walletFromEntry").addEventListener("click",openWallet);
 $("walletFromRoom").addEventListener("click",openWallet);
 $("walletBackBtn").addEventListener("click",closeWallet);
+$("depositBtn").addEventListener("click",requestWalletDeposit);
 
-$$("depositBtn").addEventListener("click",async()=>{
-  try{
-    await requestWalletDeposit();
-  }catch(e){
-    walletStatus("Deposit error: "+friendlyError(e));
-  }
-});
-  }
+$("withdrawBtn").addEventListener("click",()=>{
+  walletStatus("Withdrawals are not available yet.");
 });
 
-$("withdrawBtn").addEventListener("click",async()=>{
-  try{
-    await requestWalletDemo("withdraw");
-  }catch(e){
-    walletStatus("Could not save demo request: "+friendlyError(e));
-  }
-});
-
-$("refreshWallet").addEventListener("click",async()=>{
-  try{
-    await loadWalletHistory();
-    walletStatus("History refreshed.");
-  }catch(e){
-    walletStatus("Could not load history: "+friendlyError(e));
-  }
+$("refreshWallet").addEventListener("click",()=>{
+  $("walletHistory").textContent=
+    "Verified transaction history is not connected yet.";
+  walletStatus("Transaction history is not available yet.");
 });
 
 $("createBtn").addEventListener("click",createRoom);
@@ -695,7 +693,8 @@ onAuthStateChanged(auth,async u=>{
   if(u){
     user=u;
     setStatus("Signed in. Create a room or join with a code.");
-    $("walletAccountState").textContent="Demo account ready. No SMS verification.";
+    $("walletAccountState").textContent=
+      "Account connected. Payo deposits use secure checkout.";
   }else{
     try{
       await signInAnonymously(auth);
@@ -712,4 +711,3 @@ onAuthStateChanged(auth,async u=>{
 </script>
 </body>
 </html>
-
