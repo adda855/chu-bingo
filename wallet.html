@@ -37,7 +37,8 @@ button:disabled{opacity:.5;cursor:not-allowed}
 .status{
   padding:13px;border-radius:8px;
   background:#172a41;line-height:1.6;
-  font-size:14px;overflow-wrap:anywhere
+  font-size:14px;overflow-wrap:anywhere;
+  margin-top:12px
 }
 .small{font-size:12px;line-height:1.6}
 footer{text-align:center;color:#8fa2ba;font-size:12px;padding:10px}
@@ -58,7 +59,7 @@ footer{text-align:center;color:#8fa2ba;font-size:12px;padding:10px}
 </div>
 
 <div class="card">
-<h3>💳 Deposit Money</h3>
+<h3>💳 Deposit Money with Payo</h3>
 <p class="small">Pay securely through Payo checkout.</p>
 
 <input id="depositAmount"
@@ -72,6 +73,44 @@ Connect to Payo
 <div id="depositStatus" class="status">
 Connecting to Firebase...
 </div>
+</div>
+
+<div class="card">
+<h3>📱 Verify a Telebirr Payment</h3>
+
+<p class="small">
+First make your Telebirr payment to one of the registered settlement
+accounts below. Then enter the transaction details to verify your payment.
+</p>
+
+<input id="telebirrAmount"
+type="number" min="1" max="100000"
+step="0.01" placeholder="Payment amount (ETB)">
+
+<input id="transactionNumber"
+type="text" placeholder="Telebirr transaction number">
+
+<label class="small" for="settlementAccount">
+Select the account that received your payment:
+</label>
+
+<select id="settlementAccount">
+<option value="0902520450">0902520450</option>
+<option value="0959607451">0959607451</option>
+</select>
+
+<button id="verifyBtn" disabled>
+Verify Telebirr Payment
+</button>
+
+<div id="verifyStatus" class="status">
+Connect to Firebase to enable verification.
+</div>
+
+<p class="small">
+Verification checks the transaction with Verify.ET.
+Submitting a transaction does not automatically credit your wallet.
+</p>
 </div>
 
 <div class="card">
@@ -110,8 +149,9 @@ Verified transaction history is not yet connected.
 <h3>Payment Security</h3>
 <p class="small">
 Only confirmed payments can qualify for wallet credit.
-Creating a Payo order does not mean payment has succeeded.
-Wallet balances must be verified by the secure backend.
+Creating a Payo order or submitting a Telebirr transaction
+does not mean money has been credited.
+Wallet balances must be updated by the secure backend.
 </p>
 </div>
 
@@ -145,11 +185,18 @@ const WORKER_URL=
 const $=id=>document.getElementById(id);
 
 let currentUser=null;
-let busy=false;
+let depositBusy=false;
+let verifyBusy=false;
 
 function message(text,error=false){
  $("depositStatus").textContent=text;
  $("depositStatus").style.background=
+ error?"#49272d":"#172a41";
+}
+
+function verifyMessage(text,error=false){
+ $("verifyStatus").textContent=text;
+ $("verifyStatus").style.background=
  error?"#49272d":"#172a41";
 }
 
@@ -160,25 +207,33 @@ async function startAuthentication(){
   }
  }catch(e){
   message("Firebase connection failed: "+e.message,true);
+  verifyMessage("Firebase connection failed: "+e.message,true);
  }
 }
 
 onAuthStateChanged(auth,user=>{
  currentUser=user;
+
  $("depositBtn").disabled=!user;
+ $("verifyBtn").disabled=!user;
+
  $("depositBtn").textContent=
  user?"Continue to Payo Payment":"Connecting...";
- $("balance").textContent=
- "Not connected";
+
+ $("balance").textContent="Not connected";
+
  if(user){
   message("Firebase connected. You can create a Payo payment order.");
+  verifyMessage("Firebase connected. You can verify a Telebirr payment.");
  }
 });
 
 startAuthentication();
 
+/* PAYO DEPOSIT - EXISTING FUNCTIONALITY */
+
 $("depositBtn").addEventListener("click",async()=>{
- if(busy)return;
+ if(depositBusy)return;
 
  const amount=Number($("depositAmount").value);
 
@@ -192,7 +247,7 @@ $("depositBtn").addEventListener("click",async()=>{
   return;
  }
 
- busy=true;
+ depositBusy=true;
  $("depositBtn").disabled=true;
  $("depositBtn").textContent="Creating payment...";
 
@@ -229,11 +284,113 @@ $("depositBtn").addEventListener("click",async()=>{
 
  }catch(e){
   message("Payment error: "+e.message,true);
-  busy=false;
+  depositBusy=false;
   $("depositBtn").disabled=false;
   $("depositBtn").textContent="Continue to Payo Payment";
  }
 });
+
+/* TELEBIRR VERIFICATION */
+
+$("verifyBtn").addEventListener("click",async()=>{
+ if(verifyBusy)return;
+
+ const amount=Number($("telebirrAmount").value);
+ const transactionNumber=
+  $("transactionNumber").value.trim();
+ const settlementAccount=
+  $("settlementAccount").value;
+
+ if(!currentUser){
+  verifyMessage("Please wait for Firebase authentication.",true);
+  return;
+ }
+
+ if(!Number.isFinite(amount)||amount<1||amount>100000){
+  verifyMessage("Enter an amount between 1 and 100000 ETB.",true);
+  return;
+ }
+
+ if(!transactionNumber){
+  verifyMessage("Enter your Telebirr transaction number.",true);
+  return;
+ }
+
+ verifyBusy=true;
+ $("verifyBtn").disabled=true;
+ $("verifyBtn").textContent="Checking payment...";
+
+ try{
+  const token=await currentUser.getIdToken(true);
+
+  const response=await fetch(
+   WORKER_URL+"/telebirr/verify",
+   {
+    method:"POST",
+    headers:{
+     "Content-Type":"application/json",
+     "Authorization":"Bearer "+token
+    },
+    body:JSON.stringify({
+     amount:amount,
+     transactionNumber:transactionNumber,
+     settlementAccount:settlementAccount
+    })
+   }
+  );
+
+  const responseText=await response.text();
+  let result={};
+
+  try{
+   result=JSON.parse(responseText);
+  }catch(e){
+   throw new Error("The verification server returned an invalid response.");
+  }
+
+  if(response.status===202||result.pending){
+   verifyMessage(
+    "Your verification request has been submitted and is pending. " +
+    "Keep your transaction details. Your wallet has not been credited. " +
+    (result.requestId?"Request ID: "+result.requestId:"")
+   );
+  }
+  else if(
+   response.ok&&
+   (
+    result.verified===true||
+    result.data?.verified===true||
+    (
+     Array.isArray(result.data)&&
+     result.data[0]?.verified===true
+    )
+   )
+  ){
+   verifyMessage(
+    "Telebirr transaction verified successfully. " +
+    "Wallet credit is not yet enabled. Please wait for the secure " +
+    "wallet-crediting system."
+   );
+  }
+  else{
+   throw new Error(
+    result.error||
+    result.message||
+    "The transaction could not be verified. Check the details and try again."
+   );
+  }
+
+ }catch(e){
+  verifyMessage("Verification error: "+e.message,true);
+ }
+ finally{
+  verifyBusy=false;
+  $("verifyBtn").disabled=!currentUser;
+  $("verifyBtn").textContent="Verify Telebirr Payment";
+ }
+});
+
+/* WITHDRAWALS ARE NOT ENABLED */
 
 $("withdrawBtn").addEventListener("click",()=>{
  message(
@@ -241,7 +398,6 @@ $("withdrawBtn").addEventListener("click",()=>{
   true
  );
 });
-
 </script>
 </body>
 </html>
