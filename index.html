@@ -36,7 +36,6 @@ button:disabled{opacity:.45;cursor:not-allowed}
 .wallet-panel{max-width:700px;margin:14px auto;text-align:left}
 .wallet-panel input{width:100%;max-width:none;margin:6px 0}
 .wallet-panel button{margin:6px 0}
-.wallet-nav{margin:8px}
 .room-code{font-size:25px;font-weight:bold;letter-spacing:3px;color:#ffd32a}
 a{color:#ffd32a}
 @media(max-width:450px){.wrap{padding:9px}.panel{padding:12px}.big{font-size:42px}}
@@ -44,11 +43,12 @@ a{color:#ffd32a}
 </head>
 <body>
 <header>🎱 CHU BINGO — LIVE MULTIPLAYER</header>
+
 <main class="wrap">
 
 <section id="hostingWarning" class="panel hidden">
 <h2>Open CHU Bingo through your website</h2>
-<p>This page needs an HTTPS website to connect to Firebase. Do not open it by double-clicking the downloaded file.</p>
+<p>This page needs an HTTPS website to connect to Firebase.</p>
 <p><a href="https://adda855.github.io/chu-bingo/">Open CHU Bingo website</a></p>
 </section>
 
@@ -98,34 +98,41 @@ a{color:#ffd32a}
 <div class="row">
 <button id="walletBackBtn" class="secondary">← Back to Bingo</button>
 </div>
+
 <h2>💳 CHU Bingo Wallet</h2>
-<p id="walletAccountState" class="small">Checking real cash account…</p>
+<p id="walletAccountState" class="small">Connecting to account…</p>
 
 <div class="panel">
-<h3>Deposit request (ETB)</h3>
-<p class="small">demo cash ONLY. This records a request. payment is collected and balance is credited.</p>
-<input id="depositAmount" type="number" min="1" max="100000" step="1" placeholder="Amount in ETB">
-<input id="contactPhone" type="tel" maxlength="13" placeholder="Optional phone, e.g. +251902520450">
-<button id="depositBtn">Submit demo cash deposit request</button>
+<h3>Available balance</h3>
+<div id="walletBalance" style="font-size:36px;font-weight:bold;color:#ffd32a">Not connected</div>
+<p class="small">Only verified payments can be added to your wallet balance.</p>
 </div>
 
 <div class="panel">
-<h3>Withdrawal request (ETB)</h3>
-<p class="small">demo cash ONLY. no money is sent and payout is promised.</p>
-<input id="withdrawAmount" type="number" min="1" max="100000" step="1" placeholder="Amount in ETB">
-<input id="payoutPhone" type="tel" maxlength="13" placeholder="Payout phone, e.g.  +251902520450">
-<button id="withdrawBtn">Submit Demo withdrawal request</button>
+<h3>Deposit Money (ETB)</h3>
+<p class="small">Continue to secure Payo checkout to create a payment order.</p>
+<input id="depositAmount" type="number" min="1" max="100000" step="1" placeholder="Enter deposit amount in ETB">
+<button id="depositBtn">Continue to Payo Payment</button>
 </div>
 
 <div class="panel">
-<h3>My DEMO request history</h3>
+<h3>Withdraw Money (ETB)</h3>
+<p class="small">Withdrawals are not available until secure payout processing is connected and authorized.</p>
+<input id="withdrawAmount" type="number" min="1" max="100000" placeholder="Withdrawal amount" disabled>
+<input id="payoutPhone" type="tel" placeholder="Payout phone" disabled>
+<button id="withdrawBtn" disabled>Withdrawals not yet available</button>
+</div>
+
+<div class="panel">
+<h3>Transaction History</h3>
 <button id="refreshWallet" class="secondary">Refresh history</button>
-<div id="walletHistory" class="small">Loading…</div>
+<div id="walletHistory" class="small">Verified transaction history is not connected yet.</div>
 </div>
 
 <p id="walletStatus" class="status"></p>
-<p class="small">demo cash ONLY: Telebirr is not connected. Requests move money, create a real balance, or guarantee a payout. Real deposits and withdrawals remain disabled pending required authorization.</p>
+<p class="small">A payment order is not proof of payment. Wallet credit requires verified provider confirmation. Do not make a payment until checkout and provider approval have been confirmed.</p>
 </section>
+
 </main>
 
 <script>
@@ -137,9 +144,8 @@ if(location.protocol==="file:"){
 <script type="module">
 import {initializeApp} from "https://www.gstatic.com/firebasejs/12.19.0/firebase-app.js";
 import {getAuth,signInAnonymously,onAuthStateChanged} from "https://www.gstatic.com/firebasejs/12.19.0/firebase-auth.js";
-import {getFirestore,doc,getDoc,setDoc,updateDoc,onSnapshot,collection,addDoc,serverTimestamp,runTransaction,getDocs,query,where} from "https://www.gstatic.com/firebasejs/12.19.0/firebase-firestore.js";
+import {getFirestore,doc,getDoc,setDoc,updateDoc,onSnapshot,collection,serverTimestamp,runTransaction} from "https://www.gstatic.com/firebasejs/12.19.0/firebase-firestore.js";
 
-/* CHU Bingo Firebase web configuration */
 const firebaseConfig={
   apiKey:"AIzaSyD42JZbRUjqVw0sqEO5aVA3HSdNQliB58o",
   authDomain:"chubingo.firebaseapp.com",
@@ -154,12 +160,14 @@ const app=initializeApp(firebaseConfig);
 const auth=getAuth(app);
 const db=getFirestore(app);
 const $=id=>document.getElementById(id);
+
 const ranges=[[1,15],[16,30],[31,45],[46,60],[61,75]];
 let user=null,roomId=null,roomData=null,isHost=false;
 let playerUnsub=null,roomUnsub=null;
 let playerDocs=[],autoCallTimer=null,autoCallBusy=false;
 let checkingAutomaticWinner=false;
 const AUTO_CALL_INTERVAL_MS=5000;
+
 const roomRef=()=>doc(db,"rooms",roomId);
 const playerRef=uid=>doc(db,"rooms",roomId,"players",uid);
 const rand=(min,max)=>Math.floor(Math.random()*(max-min+1))+min;
@@ -177,13 +185,16 @@ function makeCard(){
   });
   return {B:cols[0],I:cols[1],N:cols[2],G:cols[3],O:cols[4]};
 }
+
 function cardValue(card,c,r){
-  if(!card||!card.cols)return undefined;
-  const col=Array.isArray(card.cols)?card.cols[c]:card.cols[colNames[c]];
+  if(!card)return undefined;
+  const source=card.cols||card;
+  const col=Array.isArray(source)?source[c]:source[colNames[c]];
   return col?.[r];
 }
+
 function cardHasWin(card,calls){
-  if(!card||!card.cols)return false;
+  if(!card)return false;
   const marked=v=>v==="FREE"||calls.includes(Number(v));
   for(let r=0;r<5;r++){
     if(Array.from({length:5},(_,c)=>r===2&&c===2?"FREE":cardValue(card,c,r)).every(marked))return true;
@@ -195,11 +206,16 @@ function cardHasWin(card,calls){
   if(Array.from({length:5},(_,i)=>i===2?"FREE":cardValue(card,4-i,i)).every(marked))return true;
   return false;
 }
-function cleanName(){return $("playerName").value.trim().slice(0,30)||"Player";}
+
+function cleanName(){
+  return $("playerName").value.trim().slice(0,30)||"Player";
+}
+
 function setStatus(s){
   if($("status"))$("status").textContent=s;
   if($("entryStatus"))$("entryStatus").textContent=s;
 }
+
 function friendlyError(e){
   if(e?.code==="permission-denied")return "Firebase rules blocked this action. Check your Firestore security rules.";
   if(e?.code==="auth/operation-not-allowed")return "Enable Anonymous sign-in in Firebase Authentication.";
@@ -209,6 +225,7 @@ function friendlyError(e){
   if(e?.code==="auth/billing-not-enabled")return "Firebase billing is not enabled for this service.";
   return e?.message||"Unknown error";
 }
+
 function showRoom(){
   $("entryPanel").classList.add("hidden");
   $("walletPanel").classList.add("hidden");
@@ -216,10 +233,12 @@ function showRoom(){
   $("roomCodeLabel").textContent=roomId;
   $("roleLabel").textContent=isHost?"You are the host.":"You joined as a player.";
 }
+
 function render(){
   if(!roomData)return;
   const calls=roomData.calledNumbers||[];
-  $("currentCall").textContent=calls.length?letterFor(calls[calls.length-1])+"-"+calls[calls.length-1]:"---";
+  $("currentCall").textContent=calls.length
+    ?letterFor(calls[calls.length-1])+"-"+calls[calls.length-1]:"---";
   $("history").replaceChildren();
   if(!calls.length)$("history").textContent="No numbers called yet";
   else calls.forEach(n=>{
@@ -227,21 +246,25 @@ function render(){
     s.textContent=letterFor(n)+"-"+n;
     $("history").appendChild(s);
   });
+
   $("startBtn").disabled=!isHost||!!roomData.gameStarted||!!roomData.gameWon;
   $("callBtn").disabled=!isHost||!roomData.gameStarted||!!roomData.gameWon||calls.length>=75;
   $("newRoundBtn").disabled=!isHost;
   const root=$("players");
   root.replaceChildren();
+
   playerDocs.forEach(p=>{
     const box=document.createElement("section");
     box.className="player";
     const title=document.createElement("h3");
     title.textContent=p.name+(p.uid===user?.uid?" (you)":"");
     box.appendChild(title);
+
     const id=document.createElement("div");
     id.className="cardid";
     id.textContent="CARD NUMBER: "+p.cardId;
     box.appendChild(id);
+
     const grid=document.createElement("div");
     grid.className="grid";
     ["B","I","N","G","O"].forEach(l=>{
@@ -250,6 +273,7 @@ function render(){
       e.textContent=l;
       grid.appendChild(e);
     });
+
     for(let r=0;r<5;r++){
       for(let c=0;c<5;c++){
         const e=document.createElement("div");
@@ -264,21 +288,37 @@ function render(){
     box.appendChild(grid);
     root.appendChild(box);
   });
+
   if(roomData.gameWon){
     setStatus("🎉 BINGO! "+(roomData.winnerName||"A player")+" wins! The game has stopped.");
   }
 }
+
 async function createRoom(){
   if(!user){setStatus("Signing in… try again in a moment.");return;}
   $("createBtn").disabled=true;
   setStatus("Creating room…");
   const name=cleanName();
   roomId=Array.from({length:6},()=>"ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789"[rand(0,35)]).join("");
-  const player={uid:user.uid,name,cardId:String(rand(100000,999999)),cols:makeCard(),joinedAt:Date.now()};
+
+  const player={
+    uid:user.uid,
+    name,
+    cardId:String(rand(100000,999999)),
+    cols:makeCard(),
+    joinedAt:Date.now()
+  };
+
   try{
     await setDoc(doc(db,"rooms",roomId),{
-      hostUid:user.uid,hostName:name,gameStarted:false,gameWon:false,
-      calledNumbers:[],winnerUid:null,winnerName:null,createdAt:serverTimestamp()
+      hostUid:user.uid,
+      hostName:name,
+      gameStarted:false,
+      gameWon:false,
+      calledNumbers:[],
+      winnerUid:null,
+      winnerName:null,
+      createdAt:serverTimestamp()
     });
     await setDoc(playerRef(user.uid),player);
     isHost=true;
@@ -288,27 +328,47 @@ async function createRoom(){
   }catch(e){
     roomId=null;
     setStatus("Could not create room: "+friendlyError(e));
-  }finally{$("createBtn").disabled=false;}
+  }finally{
+    $("createBtn").disabled=false;
+  }
 }
+
 async function joinRoom(){
   if(!user){setStatus("Signing in… try again in a moment.");return;}
   const code=$("roomInput").value.trim().toUpperCase();
-  if(!/^[A-Z0-9]{6}$/.test(code)){alert("Enter the 6-character room code.");return;}
+  if(!/^[A-Z0-9]{6}$/.test(code)){
+    alert("Enter the 6-character room code.");
+    return;
+  }
+
   try{
     const ref=doc(db,"rooms",code);
     const snap=await getDoc(ref);
-    if(!snap.exists()){alert("Room not found. Check the code.");return;}
+    if(!snap.exists()){
+      alert("Room not found. Check the code.");
+      return;
+    }
+
     const data=snap.data();
-    if(data.gameWon){alert("This round has ended. Ask the host to start a new round.");return;}
+    if(data.gameWon){
+      alert("This round has ended. Ask the host to start a new round.");
+      return;
+    }
+
     roomId=code;
     roomData=data;
     isHost=data.hostUid===user.uid;
     const pRef=playerRef(user.uid);
     const old=await getDoc(pRef);
+
     const player=old.exists()?old.data():{
-      uid:user.uid,name:cleanName(),cardId:String(rand(100000,999999)),
-      cols:makeCard(),joinedAt:Date.now()
+      uid:user.uid,
+      name:cleanName(),
+      cardId:String(rand(100000,999999)),
+      cols:makeCard(),
+      joinedAt:Date.now()
     };
+
     await setDoc(pRef,player,{merge:true});
     showRoom();
     listenRoom();
@@ -318,11 +378,13 @@ async function joinRoom(){
     setStatus("Could not join room: "+friendlyError(e));
   }
 }
+
 async function checkAutomaticWinner(){
   if(!isHost||!roomId||!roomData?.gameStarted||roomData?.gameWon||checkingAutomaticWinner)return;
   const winner=playerDocs.find(p=>cardHasWin(p,roomData.calledNumbers||[]));
   if(!winner)return;
   checkingAutomaticWinner=true;
+
   try{
     const activeRoom=roomRef();
     await runTransaction(db,async tx=>{
@@ -332,53 +394,90 @@ async function checkAutomaticWinner(){
       if(latest.hostUid!==user.uid||!latest.gameStarted||latest.gameWon)return;
       if(!cardHasWin(winner,latest.calledNumbers||[]))return;
       tx.update(activeRoom,{
-        gameWon:true,gameStarted:false,winnerUid:winner.uid,
-        winnerName:winner.name,winningCardId:winner.cardId,endedAt:serverTimestamp()
+        gameWon:true,
+        gameStarted:false,
+        winnerUid:winner.uid,
+        winnerName:winner.name,
+        winningCardId:winner.cardId,
+        endedAt:serverTimestamp()
       });
     });
-  }catch(e){setStatus("Winner check failed: "+friendlyError(e));}
-  finally{checkingAutomaticWinner=false;}
+  }catch(e){
+    setStatus("Winner check failed: "+friendlyError(e));
+  }finally{
+    checkingAutomaticWinner=false;
+  }
 }
+
 function syncAutoCaller(){
-  const shouldRun=isHost&&!!roomId&&!!roomData?.gameStarted&&!roomData?.gameWon&&(roomData?.calledNumbers||[]).length<75;
+  const shouldRun=isHost&&!!roomId&&!!roomData?.gameStarted&&
+    !roomData?.gameWon&&(roomData?.calledNumbers||[]).length<75;
+
   if(!shouldRun){
-    if(autoCallTimer){clearInterval(autoCallTimer);autoCallTimer=null;}
+    if(autoCallTimer){
+      clearInterval(autoCallTimer);
+      autoCallTimer=null;
+    }
     return;
   }
+
   if(!autoCallTimer){
     autoCallTimer=setInterval(async()=>{
       if(autoCallBusy)return;
-      if(!isHost||!roomData?.gameStarted||roomData?.gameWon){syncAutoCaller();return;}
+      if(!isHost||!roomData?.gameStarted||roomData.gameWon){
+        syncAutoCaller();
+        return;
+      }
       autoCallBusy=true;
-      try{await callNumber();}finally{autoCallBusy=false;}
+      try{
+        await callNumber();
+      }finally{
+        autoCallBusy=false;
+      }
     },AUTO_CALL_INTERVAL_MS);
   }
 }
+
 function listenRoom(){
   if(roomUnsub)roomUnsub();
   if(playerUnsub)playerUnsub();
+
   roomUnsub=onSnapshot(roomRef(),snap=>{
-    if(!snap.exists()){setStatus("This room no longer exists.");return;}
+    if(!snap.exists()){
+      setStatus("This room no longer exists.");
+      return;
+    }
     roomData=snap.data();
     render();
     checkAutomaticWinner();
     syncAutoCaller();
   },e=>setStatus("Room sync error: "+friendlyError(e)));
+
   playerUnsub=onSnapshot(collection(db,"rooms",roomId,"players"),snap=>{
-    playerDocs=snap.docs.map(d=>d.data()).sort((a,b)=>(a.joinedAt||0)-(b.joinedAt||0));
+    playerDocs=snap.docs.map(d=>d.data())
+      .sort((a,b)=>(a.joinedAt||0)-(b.joinedAt||0));
     render();
     checkAutomaticWinner();
   },e=>setStatus("Player sync error: "+friendlyError(e)));
 }
+
 async function startGame(){
   if(!isHost||!roomId)return;
   try{
     await updateDoc(roomRef(),{
-      gameStarted:true,gameWon:false,calledNumbers:[],winnerUid:null,winnerName:null,roundStartedAt:Date.now()
+      gameStarted:true,
+      gameWon:false,
+      calledNumbers:[],
+      winnerUid:null,
+      winnerName:null,
+      roundStartedAt:Date.now()
     });
-    setStatus("Game started. Numbers will be called every 3 seconds.");
-  }catch(e){setStatus("Start failed: "+friendlyError(e));}
+    setStatus("Game started. Numbers will be called every 5 seconds.");
+  }catch(e){
+    setStatus("Start failed: "+friendlyError(e));
+  }
 }
+
 async function callNumber(){
   if(!isHost||!roomId||!roomData?.gameStarted||roomData?.gameWon)return;
   try{
@@ -387,7 +486,9 @@ async function callNumber(){
       const snap=await tx.get(roomRef());
       if(!snap.exists())throw new Error("Room not found.");
       const data=snap.data();
-      if(data.hostUid!==user.uid||!data.gameStarted||data.gameWon)throw new Error("Game is not active.");
+      if(data.hostUid!==user.uid||!data.gameStarted||data.gameWon){
+        throw new Error("Game is not active.");
+      }
       const calls=data.calledNumbers||[];
       if(calls.length>=75)throw new Error("All numbers have been called.");
       let n;
@@ -395,6 +496,7 @@ async function callNumber(){
       calledN=n;
       tx.update(roomRef(),{calledNumbers:[...calls,n]});
     });
+
     setStatus("Next number will be called in 5 seconds.");
     if(calledN!==null&&"speechSynthesis"in window){
       speechSynthesis.cancel();
@@ -402,94 +504,145 @@ async function callNumber(){
       u.rate=.9;
       speechSynthesis.speak(u);
     }
-  }catch(e){setStatus("Could not call number: "+friendlyError(e));}
+  }catch(e){
+    setStatus("Could not call number: "+friendlyError(e));
+  }
 }
+
 async function newRound(){
   if(!isHost||!roomId)return;
   try{
     await updateDoc(roomRef(),{
-      gameStarted:false,gameWon:false,calledNumbers:[],winnerUid:null,winnerName:null,roundStartedAt:Date.now()
+      gameStarted:false,
+      gameWon:false,
+      calledNumbers:[],
+      winnerUid:null,
+      winnerName:null,
+      roundStartedAt:Date.now()
     });
     setStatus("Round reset. Press Start Game when ready.");
-  }catch(e){setStatus("Could not reset round: "+friendlyError(e));}
+  }catch(e){
+    setStatus("Could not reset round: "+friendlyError(e));
+  }
 }
+
 async function leaveRoom(){
-  if(autoCallTimer){clearInterval(autoCallTimer);autoCallTimer=null;}
+  if(autoCallTimer){
+    clearInterval(autoCallTimer);
+    autoCallTimer=null;
+  }
   if(roomUnsub)roomUnsub();
   if(playerUnsub)playerUnsub();
   roomUnsub=playerUnsub=null;
-  roomId=null;roomData=null;playerDocs=[];isHost=false;
+  roomId=null;
+  roomData=null;
+  playerDocs=[];
+  isHost=false;
+
   $("roomPanel").classList.add("hidden");
   $("entryPanel").classList.remove("hidden");
   $("roomInput").value="";
   setStatus("Left room.");
 }
 
-/* Wallet: requests only, Demo deposits or withdrawals. */
+/* CHU Bingo Wallet */
 let walletReturnToRoom=false;
+
 function openWallet(){
   walletReturnToRoom=!$("roomPanel").classList.contains("hidden");
   $("entryPanel").classList.add("hidden");
   $("roomPanel").classList.add("hidden");
   $("walletPanel").classList.remove("hidden");
-  $("walletAccountState").textContent=user?"DEMO account ready. No SMS verification.":"Connecting to real cash account…";
-  loadWalletHistory().catch(e=>walletStatus("Could not load history: "+friendlyError(e)));
+
+  $("walletAccountState").textContent=user
+    ?"Account connected. Payo checkout is available for order creation."
+    :"Connecting to account…";
+
+  $("walletHistory").textContent=
+    "Verified transaction history is not connected yet.";
 }
+
 function closeWallet(){
   $("walletPanel").classList.add("hidden");
-  if(walletReturnToRoom&&roomId)$("roomPanel").classList.remove("hidden");
-  else $("entryPanel").classList.remove("hidden");
+  if(walletReturnToRoom&&roomId){
+    $("roomPanel").classList.remove("hidden");
+  }else{
+    $("entryPanel").classList.remove("hidden");
+  }
 }
-function walletStatus(message){$("walletStatus").textContent=message;}
-function validWalletPhone(phone){return /^\+251[0-9]{9}$/.test(phone);}
-async function requestWalletDemo(type){
-  if(!user)throw new Error("demo  account is ready. Wait and try again.");
-  const amount=Number($(type==="deposit"?"depositAmount":"withdrawAmount").value);
-  const phone=(type==="withdraw"?$("payoutPhone"):$("contactPhone")).value.trim();
-  if(!Number.isFinite(amount)||amount<1||amount>100000){
-    walletStatus("Enter an amount between 1 and 100000 ETB.");return;
-  }
-  if(phone&&!validWalletPhone(phone)){
-    walletStatus("Phone must be blank or use +251 followed by 9 digits.");return;
-  }
-  if(type==="withdraw"&&!phone){
-    walletStatus("Enter a payout phone number for this demo request.");return;
-  }
-  await addDoc(collection(db,"walletRequests"),{
-    uid:user.uid,type,amount,phone,status:"demo is_enabled",createdAt:serverTimestamp()
-  });
-  walletStatus("demo request saved.No MONEY WAS TRANSFERRED.");
-  $(type==="deposit"?"depositAmount":"withdrawAmount").value="";
-  await loadWalletHistory();
+
+function walletStatus(message){
+  $("walletStatus").textContent=message;
 }
-async function loadWalletHistory(){
-  if(!user){$("walletHistory").textContent="demo account  ready.";return;}
-  const result=await getDocs(query(collection(db,"walletRequests"),where("uid","==",user.uid)));
-  const root=$("walletHistory");
-  root.replaceChildren();
-  if(result.empty){root.textContent="No requests yet.";return;}
-  result.docs.forEach(d=>{
-    const x=d.data(),item=document.createElement("p");
-    item.textContent=`${String(x.type||"request").toUpperCase()} — ${x.amount} ETB — demo ONLY — ${x.status||"pending"}`;
-    root.appendChild(item);
-  });
+
+async function requestWalletDeposit(){
+  if(!user){
+    walletStatus("Please wait for account connection.");
+    return;
+  }
+
+  const amount=Number($("depositAmount").value);
+  if(!Number.isInteger(amount)||amount<1||amount>100000){
+    walletStatus("Enter a whole amount between 1 and 100000 ETB.");
+    return;
+  }
+
+  const button=$("depositBtn");
+
+  try{
+    button.disabled=true;
+    walletStatus("Connecting to Payo…");
+
+    const token=await user.getIdToken();
+
+    const response=await fetch(
+      "https://chu-bingo-bot.bobitesfaye600.workers.dev/payo/create-order",
+      {
+        method:"POST",
+        headers:{
+          "Content-Type":"application/json",
+          "Authorization":"Bearer "+token
+        },
+        body:JSON.stringify({
+          amount:amount,
+          userId:user.uid
+        })
+      }
+    );
+
+    const responseText=await response.text();
+    let result;
+
+    try{
+      result=JSON.parse(responseText);
+    }catch{
+      throw new Error("Payment server returned an invalid response. Please check the Worker.");
+    }
+
+    if(!response.ok||!result.paymentUrl){
+      throw new Error(result.error||"Payo could not create the payment.");
+    }
+
+    walletStatus("Payment order created. Opening Payo checkout…");
+    window.location.href=result.paymentUrl;
+
+  }catch(error){
+    walletStatus("Payment setup failed: "+error.message);
+    button.disabled=false;
+  }
 }
 
 $("walletFromEntry").addEventListener("click",openWallet);
 $("walletFromRoom").addEventListener("click",openWallet);
 $("walletBackBtn").addEventListener("click",closeWallet);
-$("depositBtn").addEventListener("click",async()=>{
-  try{await requestWalletDemo("deposit");}
-  catch(e){walletStatus("Could not save real cash request: "+friendlyError(e));}
+$("depositBtn").addEventListener("click",requestWalletDeposit);
+
+$("refreshWallet").addEventListener("click",()=>{
+  $("walletHistory").textContent=
+    "Verified transaction history is not connected yet.";
+  walletStatus("Verified transaction history is not connected yet.");
 });
-$("withdrawBtn").addEventListener("click",async()=>{
-  try{await requestWalletDemo("withdraw");}
-  catch(e){walletStatus("Could not save demo request: "+friendlyError(e));}
-});
-$("refreshWallet").addEventListener("click",async()=>{
-  try{await loadWalletHistory();walletStatus("History refreshed.");}
-  catch(e){walletStatus("Could not load history: "+friendlyError(e));}
-});
+
 $("createBtn").addEventListener("click",createRoom);
 $("joinBtn").addEventListener("click",joinRoom);
 $("startBtn").addEventListener("click",startGame);
@@ -497,15 +650,19 @@ $("callBtn").addEventListener("click",callNumber);
 $("newRoundBtn").addEventListener("click",newRound);
 $("leaveBtn").addEventListener("click",leaveRoom);
 
+/* Firebase sign-in */
 onAuthStateChanged(auth,async u=>{
   if(u){
     user=u;
     setStatus("Signed in. Create a room or join with a code.");
-    $("walletAccountState").textContent="demo account ready. No SMS verification.";
+    $("walletAccountState").textContent=
+      "Account connected. Payo deposits use secure checkout.";
   }else{
-    try{await signInAnonymously(auth);}
-    catch(e){
-      const message="Sign-in failed: "+friendlyError(e)+" Enable Anonymous sign-in in Firebase Console.";
+    try{
+      await signInAnonymously(auth);
+    }catch(e){
+      const message="Sign-in failed: "+friendlyError(e)+
+        " Enable Anonymous sign-in in Firebase Console.";
       setStatus(message);
       $("walletAccountState").textContent=message;
       walletStatus(message);
@@ -513,13 +670,12 @@ onAuthStateChanged(auth,async u=>{
   }
 });
 </script>
-  
+
 <!-- CHU BINGO FUTURE COMMISSION SIMULATOR — DEMO ONLY -->
 <section id="chuCommissionDemo" style="font-family:Arial,sans-serif;max-width:760px;margin:24px auto;padding:18px;border:2px solid #167d53;border-radius:14px;background:#f5fff9;color:#153d2c;">
   <h2>💰 CHU Bingo — Commission Simulator</h2>
   <p><strong>DEMO ONLY — No real money is earned or transferred.</strong></p>
   <p>Estimated operator commission: <strong>10% per game</strong></p>
-
   <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;">
     <div style="background:white;padding:12px;border-radius:8px;">
       <small>Demo commission total</small>
@@ -534,7 +690,6 @@ onAuthStateChanged(auth,async u=>{
       <h3 id="chuDemoLatest">0.00 ETB</h3>
     </div>
   </div>
-
   <hr>
   <h3>Record a demo game</h3>
   <label for="chuDemoPot">Total amount from all players (ETB):</label>
@@ -545,7 +700,6 @@ onAuthStateChanged(auth,async u=>{
     Record Demo Game
   </button>
   <p id="chuDemoMessage" role="status"></p>
-
   <hr>
   <h3>🔮 Future commission estimator</h3>
   <label for="chuDemoAverage">Average total amount per game (ETB):</label>
@@ -559,7 +713,6 @@ onAuthStateChanged(auth,async u=>{
     <h3 id="chuDemoProjection">1,000.00 ETB</h3>
     <p id="chuDemoFormula">100 games × 100 ETB × 10%</p>
   </div>
-
   <hr>
   <h3>📋 Demo commission history</h3>
   <button id="chuDemoClear" type="button"
