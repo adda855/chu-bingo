@@ -21,12 +21,12 @@ button:disabled{opacity:.5;cursor:not-allowed}
 .withdraw{background:#24486b;color:white}
 .status{padding:13px;border-radius:8px;background:#172a41;line-height:1.6;font-size:14px;overflow-wrap:anywhere;margin-top:12px}
 .small{font-size:12px;line-height:1.6}
+.history-item{padding:12px 0;border-bottom:1px solid #38516f;font-size:14px}
 footer{text-align:center;color:#8fa2ba;font-size:12px;padding:10px}
 </style>
 </head>
 <body>
 <div class="container">
-
 <header>
 <h1>🎱 CHU BINGO</h1>
 <div class="subtitle">Player Cash Wallet</div>
@@ -34,67 +34,40 @@ footer{text-align:center;color:#8fa2ba;font-size:12px;padding:10px}
 
 <div class="card balance">
 <h3>Available Cash Balance</h3>
-<div id="balance">Not connected</div>
+<div id="balance">Connecting...</div>
 <div class="small">ETB · Verified balance only</div>
 </div>
 
 <div class="card">
-<h3>📱 Verify a Telebirr Payment</h3>
-<p class="small">
-Make your Telebirr payment to one of the registered receiving accounts.
-Then enter the transaction details below for verification.
-</p>
-
-<input id="telebirrAmount" type="number" min="1" max="100000"
-step="0.01" placeholder="Payment amount (ETB)">
-
-<input id="transactionNumber" type="text"
-placeholder="Telebirr transaction number">
-
-<label class="small" for="settlementAccount">
-Select the account that received your payment:
-</label>
-
+<h3>📱 Telebirr Deposit</h3>
+<p class="small">Make your payment to one of the registered receiving accounts.</p>
+<input id="telebirrAmount" type="number" min="1" max="100000" step="0.01" placeholder="Amount in ETB">
+<input id="transactionNumber" type="text" placeholder="Telebirr transaction number">
+<label class="small">Receiving account</label>
 <select id="settlementAccount">
 <option value="0902520450">0902520450</option>
 <option value="0959607451">0959607451</option>
 </select>
-
 <button id="verifyBtn" disabled>Connecting...</button>
-
-<div id="verifyStatus" class="status">
-Connecting to Firebase...
-</div>
-
-<p class="small">
-Verify.ET checks the transaction. A successful verification does not
-automatically add money to your wallet.
-</p>
+<div id="verifyStatus" class="status">Connecting to Firebase...</div>
 </div>
 
 <div class="card">
 <h3>🏧 Withdraw Money</h3>
-<button class="withdraw" disabled>Withdrawals not yet available</button>
-<div class="small">
-Withdrawals remain disabled until verified wallet balances and secure
-payout processing are implemented.
-</div>
+<input id="withdrawAmount" type="number" min="1" step="0.01" placeholder="Withdrawal amount (ETB)">
+<input id="withdrawPhone" type="tel" placeholder="Your Telebirr phone number">
+<button class="withdraw" id="withdrawBtn" disabled>Withdrawal service not connected</button>
+<div id="withdrawStatus" class="status">Real payouts are disabled until the payout provider is connected.</div>
 </div>
 
 <div class="card">
 <h3>📜 Transaction History</h3>
-<div id="history" class="status">
-Verified transaction history is not yet connected.
-</div>
+<div id="history" class="status">Loading transaction history...</div>
 </div>
 
 <div class="card">
 <h3>Payment Security</h3>
-<p class="small">
-Only confirmed payments can qualify for wallet credit. Verification
-alone does not mean money has been credited. Wallet balances must be
-updated by the secure backend. Never submit the same payment repeatedly.
-</p>
+<p class="small">Only backend-confirmed payments can increase your balance. Never submit the same transaction repeatedly. Withdrawal requests must be securely approved and paid.</p>
 </div>
 
 <footer>CHU Bingo · Cash Wallet</footer>
@@ -118,125 +91,133 @@ const firebaseConfig={
  measurementId:"G-VCZR013WT4"
 };
 
+const WORKER_URL="https://chu-bingo-verify.bobitesfaye600.workers.dev";
+
 const app=initializeApp(firebaseConfig);
 const auth=getAuth(app);
-
-const WORKER_URL="https://chu-bingo-bot.bobitesfaye600.workers.dev";
 const $=id=>document.getElementById(id);
 
 let currentUser=null;
-let verifyBusy=false;
+let busy=false;
 
-function verifyMessage(text,error=false){
- $("verifyStatus").textContent=text;
- $("verifyStatus").style.background=error?"#49272d":"#172a41";
+function message(id,text,error=false){
+ $(id).textContent=text;
+ $(id).style.background=error?"#49272d":"#172a41";
 }
 
-async function startAuthentication(){
+async function api(path,options={}){
+ if(!currentUser)throw new Error("Firebase authentication required.");
+ const token=await currentUser.getIdToken();
+ const response=await fetch(WORKER_URL+path,{
+  ...options,
+  headers:{
+   "Content-Type":"application/json",
+   "Authorization":"Bearer "+token,
+   ...(options.headers||{})
+  }
+ });
+ const text=await response.text();
+ let data;
+ try{data=JSON.parse(text)}
+ catch{throw new Error("Invalid server response.")}
+ if(!response.ok)throw new Error(data.error||data.message||"Request failed.");
+ return data;
+}
+
+async function loadWallet(){
  try{
-  if(!auth.currentUser){
-   await signInAnonymously(auth);
+  const data=await api("/wallet/balance");
+  const amount=Number(data.balance);
+  if(!Number.isFinite(amount))throw new Error("Invalid wallet balance response.");
+  $("balance").textContent=amount.toFixed(2)+" ETB";
+  const history=await api("/wallet/history");
+  const entries=Array.isArray(history.transactions)?history.transactions:[];
+  $("history").replaceChildren();
+  if(!entries.length){
+   $("history").textContent="No transactions yet.";
+  }else{
+   entries.forEach(item=>{
+    const div=document.createElement("div");
+    div.className="history-item";
+    div.textContent=
+     (item.type||"Transaction")+" · "+
+     Number(item.amount||0).toFixed(2)+" ETB · "+
+     (item.status||"Unknown");
+    $("history").appendChild(div);
+   });
   }
  }catch(e){
-  verifyMessage("Firebase connection failed: "+e.message,true);
+  message("history","Wallet data unavailable: "+e.message,true);
  }
 }
 
-onAuthStateChanged(auth,user=>{
+onAuthStateChanged(auth,async user=>{
  currentUser=user;
- $("verifyBtn").disabled=!user||verifyBusy;
- $("verifyBtn").textContent=user?
-  "Verify Telebirr Payment":"Connecting...";
+ $("verifyBtn").disabled=!user||busy;
  if(user){
-  verifyMessage("Firebase connected. You can verify a Telebirr payment.");
+  $("verifyBtn").textContent="Verify Telebirr Payment";
+  await loadWallet();
+  message("verifyStatus","Firebase connected.");
+ }else{
+  $("balance").textContent="Not connected";
  }
 });
 
-startAuthentication();
+try{
+ await signInAnonymously(auth);
+}catch(e){
+ message("verifyStatus","Firebase login failed: "+e.message,true);
+}
 
 $("verifyBtn").addEventListener("click",async()=>{
- if(verifyBusy)return;
-
+ if(busy||!currentUser)return;
  const amount=Number($("telebirrAmount").value);
  const transactionNumber=$("transactionNumber").value.trim();
  const settlementAccount=$("settlementAccount").value;
 
- if(!currentUser){
-  verifyMessage("Please wait for Firebase authentication.",true);
-  return;
- }
-
  if(!Number.isFinite(amount)||amount<1||amount>100000){
-  verifyMessage("Enter an amount between 1 and 100000 ETB.",true);
+  message("verifyStatus","Enter an amount between 1 and 100000 ETB.",true);
   return;
  }
-
  if(!transactionNumber){
-  verifyMessage("Enter your Telebirr transaction number.",true);
+  message("verifyStatus","Enter your Telebirr transaction number.",true);
   return;
  }
 
- verifyBusy=true;
+ busy=true;
  $("verifyBtn").disabled=true;
- $("verifyBtn").textContent="Checking payment...";
-
+ $("verifyBtn").textContent="Verifying...";
  try{
-  const token=await currentUser.getIdToken(true);
-
-  const response=await fetch(WORKER_URL+"/telebirr/verify",{
+  const result=await api("/telebirr/verify",{
    method:"POST",
-   headers:{
-    "Content-Type":"application/json",
-    "Authorization":"Bearer "+token
-   },
    body:JSON.stringify({
-    amount:amount,
-    transactionNumber:transactionNumber,
-    settlementAccount:settlementAccount
+    amount,transactionNumber,settlementAccount
    })
   });
 
-  const responseText=await response.text();
-  let result={};
-
-  try{
-   result=JSON.parse(responseText);
-  }catch(e){
-   throw new Error("The verification server returned an invalid response.");
+  if(result.credited===true){
+   message("verifyStatus","Payment verified and wallet credited.");
+   $("telebirrAmount").value="";
+   $("transactionNumber").value="";
+   await loadWallet();
+  }else if(result.pending||result.status==="pending"){
+   message("verifyStatus","Verification pending. Your wallet has not yet been credited.");
+  }else if(result.verified===true){
+   message("verifyStatus","Payment verified. Waiting for secure wallet credit confirmation.");
+  }else{
+   message("verifyStatus",result.message||"Payment not verified.",true);
   }
-
-  const item=Array.isArray(result.data)?result.data[0]:result.data;
-  const verified=result.verified===true||
-   item?.verified===true;
-
-  if(response.status===202||result.pending){
-   verifyMessage(
-    "Your verification request is pending. Your wallet has not been credited. "+
-    (result.requestId?"Request ID: "+result.requestId:"")
-   );
-  }
-  else if(response.ok&&verified){
-   verifyMessage(
-    "Telebirr transaction verified successfully. "+
-    "Wallet credit is not yet enabled. Your balance has not changed. "+
-    (result.requestId?"Request ID: "+result.requestId:"")
-   );
-  }
-  else{
-   throw new Error(
-    result.error||result.message||
-    "The transaction could not be verified. Check the details."
-   );
-  }
-
  }catch(e){
-  verifyMessage("Verification error: "+e.message,true);
- }
- finally{
-  verifyBusy=false;
+  message("verifyStatus","Deposit error: "+e.message,true);
+ }finally{
+  busy=false;
   $("verifyBtn").disabled=!currentUser;
   $("verifyBtn").textContent="Verify Telebirr Payment";
  }
+});
+
+$("withdrawBtn").addEventListener("click",()=>{
+ message("withdrawStatus","Automatic payouts are not connected yet. No money has been deducted.",true);
 });
 </script>
 </body>
