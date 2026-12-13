@@ -1,0 +1,223 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CHU Bingo - Withdrawal Admin</title>
+<style>
+*{box-sizing:border-box}
+body{
+ margin:0;padding:18px;
+ background:#071426;color:#f4f7fb;
+ font-family:Arial,sans-serif
+}
+.container{max-width:850px;margin:auto}
+h1{color:#36d6a0;text-align:center}
+.card{
+ background:#12243a;padding:18px;
+ border-radius:12px;margin:15px 0;
+ border:1px solid #29415e
+}
+input{
+ width:100%;padding:13px;margin:8px 0;
+ border-radius:7px;border:1px solid #45617d;
+ background:#071426;color:white
+}
+button{
+ padding:12px 15px;border:0;
+ border-radius:7px;margin:5px;
+ font-weight:bold;cursor:pointer
+}
+.load{background:#22c995;color:#071426}
+.approve{background:#168bdf;color:white}
+.reject{background:#df4b58;color:white}
+.paid{background:#22c995;color:#071426}
+button:disabled{opacity:.4;cursor:not-allowed}
+.small{color:#a9bdd0;font-size:13px}
+.status{font-weight:bold;color:#ffd166}
+.request{
+ background:#0a192b;padding:15px;
+ border-radius:9px;margin:12px 0;
+ border:1px solid #29415e;
+ overflow-wrap:anywhere
+}
+.message{padding:10px;color:#36d6a0}
+.error{color:#ff7474}
+</style>
+</head>
+<body>
+<div class="container">
+
+<h1>CHU BINGO</h1>
+<h2 style="text-align:center">Withdrawal Admin Panel</h2>
+
+<div class="card">
+<h3>Admin Authorization</h3>
+<input id="token" type="password"
+placeholder="Enter CHU_ADMIN_TOKEN">
+<button class="load" onclick="loadRequests()">
+Load Withdrawal Requests
+</button>
+<p class="small">
+Your admin token is used for authorization and is
+not saved by this page.
+</p>
+<div id="message" class="message"></div>
+</div>
+
+<div class="card">
+<h3>Withdrawal Requests</h3>
+<div id="requests">No requests loaded.</div>
+</div>
+
+</div>
+
+<script>
+const API =
+"https://chu-bingo-bot.bobitesfaye600.workers.dev";
+
+function showMessage(message,error=false){
+ const el=document.getElementById("message");
+ el.textContent=message;
+ el.className=error?"message error":"message";
+}
+
+function getToken(){
+ return document.getElementById("token").value.trim();
+}
+
+async function api(path,options={}){
+ const token=getToken();
+ if(!token) throw new Error("Enter your admin token.");
+
+ const response=await fetch(API+path,{
+  ...options,
+  headers:{
+   "Authorization":"Bearer "+token,
+   "Content-Type":"application/json",
+   ...(options.headers||{})
+  }
+ });
+
+ const data=await response.json().catch(()=>({}));
+
+ if(!response.ok || data.success===false){
+  throw new Error(data.message || "Request failed: "+response.status);
+ }
+ return data;
+}
+
+function safe(value){
+ return String(value??"").replace(/[&<>"']/g,c=>({
+  "&":"&amp;",
+  "<":"&lt;",
+  ">":"&gt;",
+  '"':"&quot;",
+  "'":"&#39;"
+ }[c]));
+}
+
+function dateText(value){
+ if(!value)return "Not available";
+ const date=typeof value==="number"
+  ?new Date(value<1000000000000?value*1000:value)
+  :new Date(value);
+ return isNaN(date.getTime())?"Not available":date.toLocaleString();
+}
+
+async function loadRequests(){
+ const area=document.getElementById("requests");
+ area.textContent="Loading requests...";
+ showMessage("Connecting to CHU Bingo Worker...");
+
+ try{
+  const data=await api("/admin/withdrawals");
+  const list=Array.isArray(data.withdrawals)
+   ?data.withdrawals:[];
+  area.replaceChildren();
+
+  if(list.length===0){
+   area.textContent="No pending withdrawal requests.";
+  }else{
+   list.forEach(item=>area.appendChild(makeRequest(item)));
+  }
+
+  showMessage("Requests loaded: "+list.length);
+ }catch(error){
+  area.textContent="Could not load requests.";
+  showMessage(error.message,true);
+ }
+}
+
+function makeRequest(item){
+ const div=document.createElement("div");
+ div.className="request";
+
+ const id=safe(item.withdrawalId);
+ const status=String(item.status||"").toLowerCase();
+
+ div.innerHTML=`
+ <h3>Withdrawal: ${id}</h3>
+ <p><b>Player ID:</b> ${safe(item.userId)}</p>
+ <p><b>Amount:</b> ${safe(item.amount)} ETB</p>
+ <p><b>Telebirr Phone:</b> ${safe(item.phone)}</p>
+ <p><b>Date:</b> ${safe(dateText(item.createdAt))}</p>
+ <p><b>Status:</b>
+ <span class="status">${safe(item.status)}</span></p>
+ <div class="actions"></div>
+ `;
+
+ const actions=div.querySelector(".actions");
+
+ if(status==="requested"){
+  actions.appendChild(makeButton("Approve","approve",()=>act(id,"approve")));
+  actions.appendChild(makeButton("Reject + Refund","reject",()=>act(id,"reject")));
+ }
+
+ if(status==="approved_pending_payout"){
+  const note=document.createElement("p");
+  note.className="small";
+  note.textContent="Send the Telebirr payment manually before marking this request Paid.";
+  actions.appendChild(note);
+  actions.appendChild(makeButton("Mark as Paid","paid",()=>act(id,"paid")));
+ }
+
+ return div;
+}
+
+function makeButton(label,cls,callback){
+ const button=document.createElement("button");
+ button.textContent=label;
+ button.className=cls;
+ button.onclick=callback;
+ return button;
+}
+
+async function act(withdrawalId,action){
+ const messages={
+  approve:"Approve this withdrawal request?",
+  reject:"Reject this request and refund the reserved balance?",
+  paid:"Confirm that you have already sent the Telebirr payment?"
+ };
+
+ if(!confirm(messages[action]))return;
+
+ showMessage("Processing "+action+"...");
+
+ try{
+  const data=await api("/admin/withdrawals/action",{
+   method:"POST",
+   body:JSON.stringify({withdrawalId,action})
+  });
+
+  showMessage(data.message||"Action completed successfully.");
+  await loadRequests();
+ }catch(error){
+  showMessage(error.message,true);
+ }
+}
+</script>
+</body>
+  </html>
+  
