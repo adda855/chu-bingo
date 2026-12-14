@@ -1,360 +1,89 @@
-
 <!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<title>CHU Bingo - Cash Wallet</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CHU Bingo - Player Cash Wallet</title>
 <style>
-*{box-sizing:border-box}
-body{margin:0;padding:20px;background:#071426;color:#f4f7fb;font-family:Arial,sans-serif}
-.container{max-width:600px;margin:auto}
-header{text-align:center;padding:12px 0 20px}
-h1{color:#ffd43b;margin-bottom:6px}
-.subtitle,.small{color:#aebed1}
-.card{background:#10233c;border:1px solid #243b59;border-radius:14px;padding:20px;margin-bottom:16px}
-.balance{text-align:center;background:linear-gradient(135deg,#16395b,#10233c)}
-#balance{font-size:30px;font-weight:bold;color:#ffd43b;margin:14px 0}
-input,select{width:100%;padding:13px;margin:8px 0;border:1px solid #38516f;border-radius:8px;background:#071426;color:white;font-size:16px}
-button{width:100%;padding:14px;margin-top:12px;border:0;border-radius:9px;font-size:16px;font-weight:bold;background:#ffd43b;color:#152033;cursor:pointer}
-button:disabled{opacity:.5;cursor:not-allowed}
-.withdraw{background:#24486b;color:white}
-.payo{background:#16a879;color:white}
-.status{padding:13px;border-radius:8px;background:#172a41;line-height:1.6;font-size:14px;overflow-wrap:anywhere;margin-top:12px}
-.small{font-size:12px;line-height:1.6}
-.history-item{padding:12px 0;border-bottom:1px solid #38516f;font-size:14px}
-footer{text-align:center;color:#8fa2ba;font-size:12px;padding:10px}
+*{box-sizing:border-box}body{margin:0;padding:18px;background:#071426;color:#f4f7fb;font-family:Arial,sans-serif}.container{max-width:620px;margin:auto}header{text-align:center;padding:12px 0 20px}h1{color:#ffd43b;margin:0 0 6px}.subtitle,.small{color:#aebed1}.card{background:#10233c;border:1px solid #243b59;border-radius:14px;padding:18px;margin-bottom:15px}.balance{text-align:center;background:linear-gradient(135deg,#16395b,#10233c)}#balance{font-size:30px;font-weight:bold;color:#ffd43b;margin:14px 0}input,select{width:100%;padding:13px;margin:8px 0;border:1px solid #38516f;border-radius:8px;background:#071426;color:white;font-size:16px}button{width:100%;padding:14px;margin-top:10px;border:0;border-radius:9px;font-size:16px;font-weight:bold;background:#ffd43b;color:#152033;cursor:pointer}button:disabled{opacity:.5;cursor:not-allowed}.secondary{background:#24486b;color:white}.status{padding:12px;border-radius:8px;background:#172a41;line-height:1.55;font-size:14px;overflow-wrap:anywhere;margin-top:10px}.error{background:#49272d}.small{font-size:12px;line-height:1.6}.history-item{border-bottom:1px solid #30445e;padding:10px 0;font-size:14px}.history-item:last-child{border:0}.amount{color:#ffd43b;font-weight:bold}footer{text-align:center;color:#8fa2ba;font-size:12px;padding:10px}
 </style>
 </head>
 <body>
 <div class="container">
-<header>
-<h1>🎱 CHU BINGO</h1>
-<div class="subtitle">Player Cash Wallet</div>
-</header>
-
-<div class="card balance">
-<h3>Available Cash Balance</h3>
-<div id="balance">Connecting...</div>
-<div class="small">ETB · Verified balance only</div>
-</div>
-
-<div class="card">
-<h3>📱 Telebirr Deposit</h3>
-<p class="small">Send payment to a registered account, then enter your transaction details.</p>
-<input id="telebirrAmount" type="number" min="1" max="100000" step="0.01" placeholder="Amount in ETB">
-<input id="transactionNumber" type="text" placeholder="Telebirr transaction number">
-<label class="small">Receiving account</label>
-<select id="settlementAccount">
-<option value="0902520450">0902520450</option>
-<option value="0959607451">0959607451</option>
-</select>
-<button id="verifyBtn" disabled>Connecting...</button>
-<div id="verifyStatus" class="status">Connecting to Firebase...</div>
-</div>
-
-<div class="card">
-<h3>💳 Payo Deposit</h3>
-<p class="small">Your wallet is credited only after payment confirmation by the server.</p>
-<input id="payoAmount" type="number" min="1" max="100000" step="0.01" placeholder="Amount in ETB">
-<button class="payo" id="payoBtn" disabled>Pay with Payo</button>
-<div id="payoStatus" class="status">Waiting for Firebase connection.</div>
-</div>
-
-<div class="card">
-<h3>🏧 Withdraw Money</h3>
-<p class="small">Requests require administrator approval. Approved withdrawals are paid manually through Telebirr.</p>
-<input id="withdrawAmount" type="number" min="1" step="0.01" placeholder="Withdrawal amount (ETB)">
-<input id="withdrawPhone" type="tel" placeholder="Your Telebirr phone number">
-<button class="withdraw" id="withdrawBtn" disabled>Submit Withdrawal Request</button>
-<div id="withdrawStatus" class="status">Connect to Firebase to submit a request.</div>
-</div>
-
-<div class="card">
-<h3>📜 Transaction History</h3>
-<div id="history" class="status">Loading transaction history...</div>
-</div>
-
-<div class="card">
-<h3>🔒 Payment Security</h3>
-<p class="small">
-Only backend-confirmed payments can increase your balance.
-Never submit the same transaction repeatedly.
-Withdrawals require administrator approval.
-Never share your Firebase credentials or payment verification codes.
-</p>
-</div>
+<header><h1>🎱 CHU BINGO</h1><div class="subtitle">Player Cash Wallet</div></header>
+<div class="card balance"><h3>Available Cash Balance</h3><div id="balance">Connecting...</div><div class="small">ETB · Confirmed payments only</div><button id="refreshBtn" class="secondary" disabled>Refresh balance and history</button><div id="connectionStatus" class="status">Signing in securely...</div></div>
+<div class="card"><h3>💳 Deposit with Payo</h3><p class="small">Enter the amount. You will be redirected to Payo checkout. Your wallet is credited only after an approved payment callback.</p><input id="depositAmount" type="number" min="1" max="100000" step="0.01" placeholder="Deposit amount (ETB)"><button id="depositBtn" disabled>Continue to Payo payment</button><div id="depositStatus" class="status">Connecting to Firebase...</div></div>
+<div class="card"><h3>📱 Verify a Telebirr payment</h3><p class="small">Pay first to one of the registered receiving accounts. Then enter the exact payment amount and transaction number.</p><p><b>Receiving accounts</b><br>0902520450<br>0959607451</p><input id="telebirrAmount" type="number" min="1" max="100000" step="0.01" placeholder="Payment amount (ETB)"><input id="transactionNumber" type="text" maxlength="100" placeholder="Telebirr transaction number"><label class="small" for="settlementAccount">Account that received your payment</label><select id="settlementAccount"><option value="0902520450">0902520450</option><option value="0959607451">0959607451</option></select><button id="verifyBtn" disabled>Verify Telebirr payment</button><div id="verifyStatus" class="status">Waiting for Firebase connection.</div></div>
+<div class="card"><h3>🏧 Request a withdrawal</h3><p class="small">This submits a withdrawal request for manual processing. It does not send money automatically.</p><input id="withdrawAmount" type="number" min="1" max="100000" step="0.01" placeholder="Withdrawal amount (ETB)"><input id="withdrawPhone" type="tel" placeholder="Telebirr phone number (09XXXXXXXX)"><button id="withdrawBtn" class="secondary" disabled>Submit withdrawal request</button><div id="withdrawStatus" class="status">Withdrawal requests require Firebase connection.</div></div>
+<div class="card"><h3>📜 Transaction history</h3><div id="history" class="status">History will appear after connection.</div></div>
+<div class="card"><h3>Payment security</h3><p class="small">Never share your Firebase login token or payment secrets. Do not pay a second time just because a verification is pending. Contact support if your payment is verified but your balance does not update.</p></div>
 <footer>CHU Bingo · Cash Wallet</footer>
 </div>
-
 <script type="module">
-import {initializeApp}
-from "https://www.gstatic.com/firebasejs/12.19.0/firebase-app.js";
-
-import {
-getAuth,signInAnonymously,onAuthStateChanged
-} from "https://www.gstatic.com/firebasejs/12.19.0/firebase-auth.js";
-
-const firebaseConfig={
-apiKey:"AIzaSyD42JZbRUjqVw0sqEO5aVA3HSdNQliB58o",
-authDomain:"chubingo.firebaseapp.com",
-projectId:"chubingo",
-storageBucket:"chubingo.firebasestorage.app",
-messagingSenderId:"420369208507",
-appId:"1:420369208507:web:482edd0a65c65d06b6859e",
-measurementId:"G-VCZR013WT4"
-};
-
+import {initializeApp} from "https://www.gstatic.com/firebasejs/12.19.0/firebase-app.js";
+import {getAuth,signInAnonymously,onAuthStateChanged} from "https://www.gstatic.com/firebasejs/12.19.0/firebase-auth.js";
+const firebaseConfig={apiKey:"AIzaSyD42JZbRUjqVw0sqEO5aVA3HSdNQliB58o",authDomain:"chubingo.firebaseapp.com",projectId:"chubingo",storageBucket:"chubingo.firebasestorage.app",messagingSenderId:"420369208507",appId:"1:420369208507:web:482edd0a65c65d06b6859e",measurementId:"G-VCZR013WT4"};
 const WORKER_URL="https://chu-bingo-bot.bobitesfaye600.workers.dev";
-const app=initializeApp(firebaseConfig);
-const auth=getAuth(app);
-const $=id=>document.getElementById(id);
-
-let currentUser=null;
-let busy={telebirr:false,payo:false,withdraw:false};
-
-function message(id,text,error=false){
-$(id).textContent=text;
-$(id).style.background=error?"#49272d":"#172a41";
+const app=initializeApp(firebaseConfig),auth=getAuth(app),$=id=>document.getElementById(id);
+let currentUser=null,busy=false,authReady=false;
+function show(id,message,isError=false){$(id).textContent=message;$(id).classList.toggle("error",isError)}
+async function api(path,method="GET",body){if(!currentUser)throw new Error("Firebase login is not ready.");const token=await currentUser.getIdToken();const response=await fetch(WORKER_URL+path,{method,headers:{Authorization:"Bearer "+token,...(body?{"Content-Type":"application/json"}:{})},...(body?{body:JSON.stringify(body)}:{})});let data={};try{data=await response.json()}catch{}if(!response.ok)throw new Error(data.error||`Server error (${response.status})`);return data}
+function setButtons(enabled){["refreshBtn","depositBtn","verifyBtn","withdrawBtn"].forEach(id=>$(id).disabled=!enabled||busy)}
+async function refreshWallet(){
+  if(!currentUser){$("balance").textContent="Not connected";return}
+  $("refreshBtn").disabled=true;
+  show("connectionStatus","Connected to Firebase. Loading your server-side wallet...");
+  let balanceOK=false,historyOK=false;
+  try{
+    const b=await api("/wallet/balance");
+    $("balance").textContent=Number(b.balance||0).toFixed(2)+" ETB";
+    balanceOK=true;
+  }catch(e){
+    $("balance").textContent="Unavailable";
+    show("connectionStatus","Balance error: "+e.message,true);
+  }
+  try{
+    const h=await api("/wallet/history");
+    const rows=Array.isArray(h.transactions)?h.transactions:[];
+    if(!rows.length){
+      $("history").textContent="No wallet transactions yet.";
+    }else{
+      $("history").innerHTML=rows.map(t=>{
+        const date=t.createdAt?new Date(t.createdAt).toLocaleString():"Date unavailable";
+        const ref=t.reference?String(t.reference):"";
+        return `<div class="history-item"><b>${escapeHtml(String(t.type||"transaction").toUpperCase())}</b> · <span class="amount">${Number(t.amount||0).toFixed(2)} ETB</span><br>Status: ${escapeHtml(String(t.status||"unknown"))}<br>${escapeHtml(date)}${ref?"<br>Reference: "+escapeHtml(ref):""}</div>`;
+      }).join("");
+    }
+    historyOK=true;
+  }catch(e){
+    show("history","Could not load transaction history: "+e.message,true);
+  }
+  if(balanceOK&&historyOK)show("connectionStatus","Wallet connected. Balance and transaction history are up to date.");
+  else if(balanceOK)show("connectionStatus","Balance loaded. Transaction history could not be loaded.",true);
+  $("refreshBtn").disabled=!currentUser||busy;
 }
-
-function money(value){
-const n=Number(value);
-return Number.isFinite(n)?n.toFixed(2):"0.00";
-}
-
-function updateButtons(){
-$("verifyBtn").disabled=!currentUser||busy.telebirr;
-$("payoBtn").disabled=!currentUser||busy.payo;
-$("withdrawBtn").disabled=!currentUser||busy.withdraw;
-
-$("verifyBtn").textContent=busy.telebirr?"Verifying...":"Verify Telebirr Payment";
-$("payoBtn").textContent=busy.payo?"Creating payment...":"Pay with Payo";
-$("withdrawBtn").textContent=busy.withdraw?"Submitting...":"Submit Withdrawal Request";
-}
-
-async function api(path,options={}){
-if(!currentUser)throw new Error("Firebase authentication required.");
-
-const token=await currentUser.getIdToken();
-
-const response=await fetch(WORKER_URL+path,{
-...options,
-headers:{
-"Content-Type":"application/json",
-"Authorization":"Bearer "+token,
-...(options.headers||{})
-}
-});
-
-const raw=await response.text();
-let data={};
-
-try{data=raw?JSON.parse(raw):{};}
-catch{throw new Error("Invalid server response.");}
-
-if(!response.ok){
-throw new Error(data.error||data.message||"Server error "+response.status);
-}
-return data;
-}
-
-async function loadBalance(){
-try{
-const data=await api("/wallet/balance");
-const value=Number(data.balance);
-if(!Number.isFinite(value))throw new Error("Invalid balance response.");
-$("balance").textContent=money(value)+" ETB";
-return true;
-}catch(error){
-$("balance").textContent="Unavailable";
-message("verifyStatus","Balance error: "+error.message,true);
-return false;
-}
-}
-
-async function loadHistory(){
-try{
-const data=await api("/wallet/history");
-const entries=Array.isArray(data.transactions)?data.transactions:
-Array.isArray(data.history)?data.history:[];
-
-$("history").replaceChildren();
-
-if(!entries.length){
-$("history").textContent="No transactions yet.";
-return;
-}
-
-entries.forEach(item=>{
-const div=document.createElement("div");
-div.className="history-item";
-div.textContent=(item.type||"Transaction")+" · "+
-money(item.amount)+" ETB · "+(item.status||"Unknown");
-$("history").appendChild(div);
-});
-}catch(error){
-message("history","History unavailable: "+error.message,true);
-}
-}
-
-async function loadWallet(){
-await loadBalance();
-await loadHistory();
-}
-
+function escapeHtml(v){return v.replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
 onAuthStateChanged(auth,async user=>{
-currentUser=user;
-updateButtons();
-
-if(user){
-message("verifyStatus","Firebase connected.");
-message("payoStatus","Firebase connected.");
-message("withdrawStatus","Firebase connected.");
-await loadWallet();
-}else{
-$("balance").textContent="Not connected";
-message("verifyStatus","Waiting for Firebase authentication.",true);
-}
+  currentUser=user;
+  authReady=true;
+  if(user){
+    setButtons(true);
+    show("depositStatus","Firebase connected. Ready to create a Payo payment.");
+    show("verifyStatus","Firebase connected. Enter the Telebirr payment details.");
+    show("withdrawStatus","Firebase connected. Withdrawals are submitted for manual processing.");
+    await refreshWallet();
+    setButtons(true);
+  }else{
+    setButtons(false);
+    $("balance").textContent="Not connected";
+    show("connectionStatus","Firebase sign-in is not active. Refresh the page and try again.",true);
+  }
 });
-
-try{
-await signInAnonymously(auth);
-}catch(error){
-message("verifyStatus","Firebase login failed: "+error.message,true);
-}
-
-/* TELEBIRR */
-
-$("verifyBtn").addEventListener("click",async()=>{
-if(busy.telebirr||!currentUser)return;
-
-const amount=Number($("telebirrAmount").value);
-const transactionNumber=$("transactionNumber").value.trim();
-const settlementAccount=$("settlementAccount").value;
-
-if(!Number.isFinite(amount)||amount<1||amount>100000){
-message("verifyStatus","Enter an amount between 1 and 100000 ETB.",true);
-return;
-}
-if(!transactionNumber){
-message("verifyStatus","Enter your Telebirr transaction number.",true);
-return;
-}
-
-busy.telebirr=true;
-updateButtons();
-
-try{
-const result=await api("/telebirr/verify",{
-method:"POST",
-body:JSON.stringify({amount,transactionNumber,settlementAccount})
-});
-
-if(result.credited===true){
-message("verifyStatus","Payment verified and wallet credited.");
-$("telebirrAmount").value="";
-$("transactionNumber").value="";
-await loadWallet();
-}else if(result.pending||result.status==="pending"){
-message("verifyStatus","Verification pending. Wallet not credited.");
-}else{
-message("verifyStatus",result.message||"Payment not verified.",true);
-}
-}catch(error){
-message("verifyStatus","Deposit error: "+error.message,true);
-}finally{
-busy.telebirr=false;
-updateButtons();
-}
-});
-
-/* PAYO */
-
-$("payoBtn").addEventListener("click",async()=>{
-if(busy.payo||!currentUser)return;
-
-const amount=Number($("payoAmount").value);
-if(!Number.isFinite(amount)||amount<1||amount>100000){
-message("payoStatus","Enter an amount between 1 and 100000 ETB.",true);
-return;
-}
-
-busy.payo=true;
-updateButtons();
-
-try{
-const result=await api("/payo/create-order",{
-method:"POST",
-body:JSON.stringify({amount,description:"CHU Bingo wallet deposit"})
-});
-
-const paymentUrl=
-result.checkoutUrl||result.paymentUrl||
-result.checkout_url||result.payment_url||
-result.url||result.data?.checkoutUrl||
-result.data?.paymentUrl||result.data?.url;
-
-if(!paymentUrl)throw new Error(result.message||"Checkout URL not returned.");
-
-const parsed=new URL(paymentUrl);
-if(parsed.protocol!=="https:")throw new Error("Payment URL must use HTTPS.");
-
-message("payoStatus","Opening Payo checkout. Wallet credit waits for server confirmation.");
-$("payoAmount").value="";
-window.location.assign(parsed.href);
-
-}catch(error){
-message("payoStatus","Payo error: "+error.message,true);
-}finally{
-busy.payo=false;
-updateButtons();
-}
-});
-
-/* WITHDRAWAL */
-
-$("withdrawBtn").addEventListener("click",async()=>{
-if(busy.withdraw||!currentUser)return;
-
-const amount=Number($("withdrawAmount").value);
-const phone=$("withdrawPhone").value.trim();
-
-if(!Number.isFinite(amount)||amount<=0){
-message("withdrawStatus","Enter a valid withdrawal amount.",true);
-return;
-}
-if(!/^0\d{9}$/.test(phone)){
-message("withdrawStatus","Enter a valid 10-digit Telebirr phone number.",true);
-return;
-}
-if(!confirm("Submit withdrawal of "+money(amount)+" ETB to "+phone+"?"))return;
-
-busy.withdraw=true;
-updateButtons();
-
-try{
-const result=await api("/wallet/withdraw",{
-method:"POST",
-body:JSON.stringify({amount,phone,method:"telebirr"})
-});
-
-if(result.success===false)throw new Error(result.message||"Request failed.");
-
-message("withdrawStatus",result.message||
-"Withdrawal request submitted for administrator approval.");
-
-$("withdrawAmount").value="";
-$("withdrawPhone").value="";
-await loadWallet();
-
-}catch(error){
-message("withdrawStatus","Withdrawal error: "+error.message,true);
-}finally{
-busy.withdraw=false;
-updateButtons();
-}
-});
+try{if(!auth.currentUser)await signInAnonymously(auth)}catch(e){show("connectionStatus","Firebase login failed: "+e.message,true);show("depositStatus","Firebase login failed: "+e.message,true);show("verifyStatus","Firebase login failed: "+e.message,true);show("withdrawStatus","Firebase login failed: "+e.message,true)}
+$("refreshBtn").addEventListener("click",refreshWallet);
+$("depositBtn").addEventListener("click",async()=>{if(busy)return;const amount=Number($("depositAmount").value);if(!Number.isFinite(amount)||amount<1||amount>100000||Math.round(amount*100)!==amount*100){show("depositStatus","Enter a valid amount between 1 and 100000 ETB.",true);return}busy=true;$("depositBtn").disabled=true;show("depositStatus","Creating your Payo payment order...");try{const r=await api("/payo/create-order","POST",{amount});if(!r.paymentUrl||!r.paymentUrl.startsWith("https://"))throw new Error("Payo did not return a secure checkout link.");show("depositStatus","Order created. Opening Payo checkout...");location.href=r.paymentUrl}catch(e){show("depositStatus",e.message,true);busy=false;setButtons(!!currentUser)}});
+$("verifyBtn").addEventListener("click",async()=>{if(busy)return;const amount=Number($("telebirrAmount").value),transactionNumber=$("transactionNumber").value.trim(),settlementAccount=$("settlementAccount").value;if(!Number.isFinite(amount)||amount<1||amount>100000||Math.round(amount*100)!==amount*100){show("verifyStatus","Enter a valid amount between 1 and 100000 ETB.",true);return}if(transactionNumber.length<5){show("verifyStatus","Enter the Telebirr transaction number (at least 5 characters).",true);return}busy=true;$("verifyBtn").disabled=true;show("verifyStatus","Submitting payment for verification. Please wait...");try{const r=await api("/telebirr/verify","POST",{amount,transactionNumber,settlementAccount});if(r.pending||r.verified===false&&r.credited!==true){show("verifyStatus",r.message||"Verification is pending. Do not pay again. Your wallet will update only after confirmation.")}else{show("verifyStatus",r.credited?"Payment confirmed and wallet credited.":(r.message||"Verification finished. Check your wallet balance."));await refreshWallet()}}catch(e){show("verifyStatus","Verification error: "+e.message,true)}finally{busy=false;setButtons(!!currentUser)}});
+$("withdrawBtn").addEventListener("click",async()=>{if(busy)return;const amount=Number($("withdrawAmount").value),phone=$("withdrawPhone").value.trim().replace(/\s/g,"");if(!Number.isFinite(amount)||amount<1||amount>100000||Math.round(amount*100)!==amount*100){show("withdrawStatus","Enter a valid withdrawal amount.",true);return}if(!/^(09\d{8}|2519\d{8})$/.test(phone)){show("withdrawStatus","Enter a valid Telebirr number, for example 0912345678.",true);return}busy=true;$("withdrawBtn").disabled=true;show("withdrawStatus","Submitting withdrawal request...");try{const r=await api("/wallet/withdraw","POST",{amount,phone});show("withdrawStatus",r.message||"Withdrawal request submitted for manual processing.");await refreshWallet()}catch(e){show("withdrawStatus",e.message,true)}finally{busy=false;setButtons(!!currentUser)}});
 </script>
 </body>
 </html>
