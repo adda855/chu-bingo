@@ -1,26 +1,26 @@
+
 <!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1">
 <title>CHU Bingo</title>
 <style>
 *{box-sizing:border-box}
 body{margin:0;background:#071426;color:#fff;font-family:Arial,sans-serif;text-align:center}
 header{background:#102747;padding:18px;font-size:25px;font-weight:bold}
-main{max-width:850px;margin:auto;padding:12px}
+main{max-width:950px;margin:auto;padding:12px}
 .panel{background:#142b4b;border-radius:15px;padding:17px;margin:12px 0}
 button,input{padding:13px;border:0;border-radius:9px;font-size:16px;margin:5px}
 button{background:#ffd43b;color:#172033;font-weight:bold;cursor:pointer}
-button:disabled{opacity:.45}
-.secondary{background:#b9d5ff}
+button:disabled{opacity:.45;cursor:not-allowed}
 .danger{background:#ff9292}
 input{width:min(100%,330px)}
 .hidden{display:none!important}
 .small{font-size:13px;color:#c7d8ed;line-height:1.5}
 .status{min-height:24px;color:#ffdf65;font-weight:bold;margin:12px}
 .big{font-size:48px;font-weight:bold;margin:12px}
-.countdown{font-size:38px;color:#ffdc57;font-weight:bold}
+.countdown{font-size:42px;color:#ffdc57;font-weight:bold}
 .callbox{background:#071b35;border-radius:15px;padding:15px;margin:15px auto;max-width:400px}
 .history{display:flex;flex-wrap:wrap;gap:5px;justify-content:center}
 .history span{background:#29466c;padding:7px;border-radius:6px}
@@ -32,22 +32,32 @@ input{width:min(100%,330px)}
 .marked{background:#19c878;color:#fff}
 .free{background:#ff8c32;color:#fff}
 a{color:#ffdc57}
-@media(max-width:450px){main{padding:7px}.panel{padding:11px}.big{font-size:40px}}
+@media(max-width:450px){
+ main{padding:7px}
+ .panel{padding:11px}
+ .big{font-size:40px}
+}
 </style>
 </head>
 <body>
+
 <header>🎱 CHU BINGO</header>
+
 <main>
 
 <section class="panel" id="home">
 <h2>Automatic Bingo Matchmaking</h2>
-<p class="small">Join automatically. No room code needed.</p>
+<p class="small">Find players and enter a game automatically.</p>
 <input id="playerName" maxlength="25" placeholder="Enter your player name">
 <br>
 <button id="findBtn">🎮 FIND A GAME</button>
-<p class="small">Game numbers: 1–500 · Waiting time: 40 seconds · Maximum: 500 players</p>
+<p class="small">
+Numbers: 1–500 · Waiting: 40 seconds · Maximum: 500 players
+</p>
 <p><b>Playing amount: 20 ETB</b></p>
-<p class="small">Real-money charging is not active in this version.</p>
+<p class="small">
+Wallet charging is not activated in this game version.
+</p>
 <div id="homeStatus" class="status">Connecting to CHU Bingo…</div>
 <p><a href="wallet.html">💳 Open Cash Wallet</a></p>
 </section>
@@ -61,33 +71,58 @@ a{color:#ffdc57}
 </section>
 
 <section class="panel hidden" id="gamePanel">
-<h2>CHU BINGO GAME</h2>
+<h2>🎱 CHU BINGO GAME</h2>
 <p id="gameInfo" class="small"></p>
+
 <div class="callbox">
 <div>CURRENT NUMBER</div>
 <div class="big" id="currentNumber">---</div>
 <div id="gameStatus" class="status">Waiting for game…</div>
 </div>
+
 <h3>Called Numbers</h3>
 <div class="history" id="history">No numbers called</div>
+
 <h3>Players and Bingo Cards</h3>
 <div class="players" id="players"></div>
+
 <button class="danger" id="leaveBtn">Leave Game</button>
 </section>
 
 <section class="panel">
-<p class="small">CHU Bingo · Multiplayer game · Wallet</p>
-<a href="wallet.html">Open Wallet</a>
+<p class="small">CHU Bingo · Multiplayer · Cash Wallet</p>
+<a href="wallet.html">Open Cash Wallet</a>
 </section>
+
 </main>
 
 <script type="module">
-import {initializeApp} from "https://www.gstatic.com/firebasejs/12.19.0/firebase-app.js";
-import {getAuth,signInAnonymously,onAuthStateChanged} from "https://www.gstatic.com/firebasejs/12.19.0/firebase-auth.js";
+
+import {initializeApp}
+from "https://www.gstatic.com/firebasejs/12.19.0/firebase-app.js";
+
 import {
- getFirestore,doc,getDoc,setDoc,updateDoc,onSnapshot,
- collection,getDocs,serverTimestamp,runTransaction
+ getAuth,
+ signInAnonymously,
+ onAuthStateChanged
+} from "https://www.gstatic.com/firebasejs/12.19.0/firebase-auth.js";
+
+import {
+ getFirestore,
+ doc,
+ getDoc,
+ setDoc,
+ updateDoc,
+ deleteDoc,
+ onSnapshot,
+ collection,
+ getDocs,
+ serverTimestamp,
+ runTransaction
 } from "https://www.gstatic.com/firebasejs/12.19.0/firebase-firestore.js";
+
+
+/* FIREBASE CONFIG */
 
 const firebaseConfig={
  apiKey:"AIzaSyD42JZbRUjqVw0sqEO5aVA3HSdNQliB58o",
@@ -102,43 +137,84 @@ const firebaseConfig={
 const app=initializeApp(firebaseConfig);
 const auth=getAuth(app);
 const db=getFirestore(app);
+
 const $=id=>document.getElementById(id);
+
+
+/* GAME SETTINGS */
+
+const WAIT_SECONDS=40;
+const RETRY_SECONDS=20;
+const CALL_SECONDS=5;
+const MAX_PLAYERS=500;
+const PLAY_AMOUNT=20;
+const COMMISSION_RATE=0.15;
 
 let user=null;
 let roomId=null;
 let roomData=null;
 let isHost=false;
-let myPlayer=null;
 let players=[];
+
 let roomUnsub=null;
 let playersUnsub=null;
 let countdownTimer=null;
 let callTimer=null;
-let matchStartedAt=0;
+
 let busy=false;
+let starting=false;
+let checkingWinner=false;
 let leaving=false;
 
-const WAIT_SECONDS=40;
-const CALL_SECONDS=5;
-const MAX_PLAYERS=500;
-const PLAY_AMOUNT=20;
-const COMMISSION_RATE=.15;
-
 const roomRef=()=>doc(db,"rooms",roomId);
-const playersRef=()=>collection(db,"rooms",roomId,"players");
-const playerRef=uid=>doc(db,"rooms",roomId,"players",uid);
-const randomInt=(min,max)=>Math.floor(Math.random()*(max-min+1))+min;
 
-function setHomeStatus(s){$("homeStatus").textContent=s}
-function setGameStatus(s){$("gameStatus").textContent=s}
+const playersRef=()=>collection(db,"rooms",roomId,"players");
+
+const playerRef=uid=>doc(db,"rooms",roomId,"players",uid);
+
+const randomInt=(min,max)=>
+ Math.floor(Math.random()*(max-min+1))+min;
+
+
+/* STATUS */
+
+function setHomeStatus(message){
+ $("homeStatus").textContent=message;
+}
+
+function setGameStatus(message){
+ $("gameStatus").textContent=message;
+}
+
+function errorText(e){
+ if(e?.code==="permission-denied")
+  return "Firebase security rules blocked this action.";
+
+ if(e?.code==="auth/operation-not-allowed")
+  return "Enable Anonymous sign-in in Firebase Authentication.";
+
+ if(e?.code==="auth/network-request-failed")
+  return "Internet connection problem.";
+
+ return e?.message||"Something went wrong.";
+}
+
+
+/* PLAYER CARD */
 
 function makeCard(){
  const nums=[];
+
  while(nums.length<25){
   const n=randomInt(1,500);
-  if(!nums.includes(n))nums.push(n);
+
+  if(!nums.includes(n)){
+   nums.push(n);
+  }
  }
+
  nums[12]="FREE";
+
  return nums;
 }
 
@@ -150,172 +226,312 @@ function nameValue(){
  return $("playerName").value.trim().slice(0,25)||"Player";
 }
 
+
+/* SCREEN MANAGEMENT */
+
 function showOnly(id){
- ["home","matchPanel","gamePanel"].forEach(x=>$(x).classList.add("hidden"));
+ ["home","matchPanel","gamePanel"].forEach(x=>{
+  $(x).classList.add("hidden");
+ });
+
  $(id).classList.remove("hidden");
 }
 
-function errorText(e){
- if(e?.code==="permission-denied")
-  return "Firebase rules blocked this action. The matchmaking rules must be updated.";
- if(e?.code==="auth/operation-not-allowed")
-  return "Enable Anonymous sign-in in Firebase Authentication.";
- if(e?.code==="auth/network-request-failed")
-  return "Internet connection problem. Please try again.";
- return e?.message||"Something went wrong.";
-}
+
+/* TWO COMPLETED ROWS TO WIN */
 
 function cardHasTwoRows(card,calls){
+
  if(!Array.isArray(card)||card.length!==25)return false;
+
  let completeRows=0;
+
  for(let r=0;r<5;r++){
+
   let complete=true;
+
   for(let c=0;c<5;c++){
-   const v=card[r*5+c];
-   if(v!=="FREE"&&!calls.includes(Number(v)))complete=false;
+
+   const value=card[r*5+c];
+
+   if(value!=="FREE"&&!calls.includes(Number(value))){
+    complete=false;
+    break;
+   }
   }
+
   if(complete)completeRows++;
  }
+
  return completeRows>=2;
 }
 
+
+/* RENDER GAME */
+
 function renderGame(){
+
  if(!roomData)return;
+
  const calls=roomData.calledNumbers||[];
- $("currentNumber").textContent=calls.length?calls[calls.length-1]:"---";
+
+ $("currentNumber").textContent=
+  calls.length?calls[calls.length-1]:"---";
+
  $("history").replaceChildren();
+
  if(!calls.length){
+
   $("history").textContent="No numbers called";
+
  }else{
+
   calls.slice().reverse().forEach(n=>{
-   const s=document.createElement("span");
-   s.textContent=n;
-   $("history").appendChild(s);
+
+   const span=document.createElement("span");
+
+   span.textContent=n;
+
+   $("history").appendChild(span);
+
   });
  }
 
  $("gameInfo").textContent=
-  "Playing amount: "+PLAY_AMOUNT+" ETB · Players: "+players.length+" / "+MAX_PLAYERS;
+  "Playing amount: "+PLAY_AMOUNT+
+  " ETB · Players: "+players.length+
+  " / "+MAX_PLAYERS;
 
  const root=$("players");
+
  root.replaceChildren();
 
  players.forEach(p=>{
+
   const box=document.createElement("div");
+
   box.className="player";
 
-  const h=document.createElement("h3");
-  h.textContent=p.name+(p.uid===user.uid?" (YOU)":"");
-  box.appendChild(h);
+  const title=document.createElement("h3");
+
+  title.textContent=p.name+
+   (p.uid===user.uid?" (YOU)":"");
+
+  box.appendChild(title);
 
   const cardId=document.createElement("p");
+
   cardId.className="small";
+
   cardId.textContent="CARD "+p.cardId;
+
   box.appendChild(cardId);
 
   const grid=document.createElement("div");
+
   grid.className="grid";
 
   ["B","I","N","G","O"].forEach(letter=>{
-   const el=document.createElement("div");
-   el.className="cell head";
-   el.textContent=letter;
-   grid.appendChild(el);
+
+   const cell=document.createElement("div");
+
+   cell.className="cell head";
+
+   cell.textContent=letter;
+
+   grid.appendChild(cell);
+
   });
 
   (p.card||[]).forEach(value=>{
-   const el=document.createElement("div");
-   el.className="cell";
-   el.textContent=value;
+
+   const cell=document.createElement("div");
+
+   cell.className="cell";
+
+   cell.textContent=value;
+
    if(value==="FREE"){
-    el.classList.add("free","marked");
+
+    cell.classList.add("free","marked");
+
    }else if(calls.includes(Number(value))){
-    el.classList.add("marked");
+
+    cell.classList.add("marked");
+
    }
-   grid.appendChild(el);
+
+   grid.appendChild(cell);
+
   });
 
   box.appendChild(grid);
+
   root.appendChild(box);
+
  });
 
  if(roomData.gameWon){
-  setGameStatus("🎉 "+(roomData.winnerName||"A player")+" WON! Game stopped.");
+
+  setGameStatus(
+   "🎉 "+(roomData.winnerName||"A player")+
+   " WON! GAME STOPPED."
+  );
+
  }else if(roomData.gameStarted){
+
   setGameStatus("Game running. Numbers are called automatically.");
+
  }else{
+
   setGameStatus("Waiting for the game to start.");
+
  }
 }
 
+
+/* GET PLAYERS */
+
 async function getRoomPlayers(id){
- const snap=await getDocs(collection(db,"rooms",id,"players"));
+
+ const snap=await getDocs(
+  collection(db,"rooms",id,"players")
+ );
+
  return snap.docs.map(d=>d.data());
 }
 
+
+/* FIND GAME */
+
 async function findMatch(){
+
  if(!user||busy)return;
+
  busy=true;
+
  $("findBtn").disabled=true;
+
  showOnly("matchPanel");
+
  $("matchStatus").textContent="Searching for an available game…";
- $("countdown").textContent="40";
+
+ $("countdown").textContent=WAIT_SECONDS;
 
  try{
+
   const name=nameValue();
+
   const allRooms=await getDocs(collection(db,"rooms"));
+
   let chosen=null;
 
   for(const roomDoc of allRooms.docs){
+
    const data=roomDoc.data();
+
    if(data.matchmaking!==true)continue;
+
    if(data.gameStarted||data.gameWon)continue;
+
    if(!data.matchOpen)continue;
-   if(!data.matchDeadlineMs||data.matchDeadlineMs<=Date.now())continue;
+
+   if(!data.matchDeadlineMs||
+      data.matchDeadlineMs<=Date.now())continue;
 
    const currentPlayers=await getRoomPlayers(roomDoc.id);
+
    if(currentPlayers.length>=MAX_PLAYERS)continue;
+
    if(currentPlayers.some(p=>p.uid===user.uid))continue;
 
-   chosen={id:roomDoc.id,data,players:currentPlayers};
+   chosen={
+    id:roomDoc.id,
+    data:data
+   };
+
    break;
   }
 
   if(chosen){
+
    roomId=chosen.id;
+
    roomData=chosen.data;
-   isHost=chosen.data.hostUid===user.uid;
+
+   isHost=roomData.hostUid===user.uid;
 
    const player={
     uid:user.uid,
-    name,
+    name:name,
     cardId:makeCardId(),
     card:makeCard(),
     joinedAt:Date.now()
    };
 
    await setDoc(playerRef(user.uid),player);
-   myPlayer=player;
+
    await enterMatch();
+
   }else{
+
    await createMatch(name);
+
   }
+
  }catch(e){
+
+  cleanupListeners();
+
+  roomId=null;
+  roomData=null;
+
   showOnly("home");
+
   setHomeStatus("Matchmaking failed: "+errorText(e));
+
   $("findBtn").disabled=false;
+
  }finally{
+
   busy=false;
+
  }
 }
 
+
+/* CREATE MATCH */
+
 async function createMatch(name){
- roomId=Array.from({length:8},()=>"ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789"[randomInt(0,35)]).join("");
+
+ let newId=null;
+
+ for(let i=0;i<10;i++){
+
+  const candidate=Array.from(
+   {length:6},
+   ()=>"ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789"[
+    randomInt(0,35)
+   ]
+  ).join("");
+
+  const existing=await getDoc(doc(db,"rooms",candidate));
+
+  if(!existing.exists()){
+   newId=candidate;
+   break;
+  }
+ }
+
+ if(!newId)throw new Error("Could not create a unique game room.");
+
+ roomId=newId;
 
  const now=Date.now();
+
  const player={
   uid:user.uid,
-  name,
+  name:name,
   cardId:makeCardId(),
   card:makeCard(),
   joinedAt:now
@@ -324,849 +540,554 @@ async function createMatch(name){
  const data={
   hostUid:user.uid,
   hostName:name,
+
   matchmaking:true,
   matchOpen:true,
+
   matchStartedAt:now,
   matchDeadlineMs:now+WAIT_SECONDS*1000,
+
   maxPlayers:MAX_PLAYERS,
   playAmountETB:PLAY_AMOUNT,
+
   commissionRate:COMMISSION_RATE,
+
   gameStarted:false,
   gameWon:false,
+
   calledNumbers:[],
+
   winnerUid:null,
   winnerName:null,
+
   createdAt:serverTimestamp()
  };
 
  await setDoc(roomRef(),data);
+
  await setDoc(playerRef(user.uid),player);
- myPlayer=player;
+
  isHost=true;
+
  roomData=data;
+
  await enterMatch();
 }
 
+
+/* ENTER MATCH */
+
 async function enterMatch(){
+
  showOnly("matchPanel");
- $("matchStatus").textContent="You are matched. Waiting for the countdown…";
+
+ $("matchStatus").textContent="You are matched. Waiting for players…";
+
  listenToRoom();
+
  startCountdown();
 }
 
+
+/* COUNTDOWN */
+
 function startCountdown(){
- if(countdownTimer)clearInterval(countdownTimer);
+
+ if(countdownTimer){
+  clearInterval(countdownTimer);
+ }
 
  const tick=async()=>{
-  if(!roomData||roomData.gameStarted||roomData.gameWon)return;
-  const remaining=Math.max(0,Math.ceil((roomData.matchDeadlineMs-Date.now())/1000));
-  $("countdown").textContent=remaining;
-  $("playerCount").textContent="Players: "+players.length+" / "+MAX_PLAYERS;
 
-  if(remaining<=0&&isHost){
-   clearInterval(countdownTimer);
-   countdownTimer=null;
-   await startGame();
-  }else if(remaining<=0){
-   $("matchStatus").textContent="Starting game. Waiting for host…";
+  if(!roomData||
+     roomData.gameStarted||
+     roomData.gameWon)return;
+
+  const remaining=Math.max(
+   0,
+   Math.ceil((roomData.matchDeadlineMs-Date.now())/1000)
+  );
+
+  $("countdown").textContent=remaining;
+
+  $("playerCount").textContent=
+   "Players: "+players.length+" / "+MAX_PLAYERS;
+
+  if(remaining<=0){
+
+   if(isHost){
+
+    $("matchStatus").textContent=
+     "Checking players and preparing the game…";
+
+    await startGame();
+
+   }else{
+
+    $("matchStatus").textContent=
+     "Starting game. Waiting for host…";
+
+   }
+
   }
+
  };
 
  tick();
+
  countdownTimer=setInterval(tick,1000);
 }
 
-function listenToRoom(){
- if(roomUnsub)roomUnsub();
- if(playersUnsub)playersUnsub();
 
- roomUnsub=onSnapshot(roomRef(),snap=>{
-  if(!snap.exists()){
-   setGameStatus("This game room is no longer available.");
-   return;
-  }
-  roomData=snap.data();
-  isHost=roomData.hostUid===user.uid;
+/* LISTEN TO FIREBASE */
 
-  if(roomData.gameStarted||roomData.gameWon){
-   if(countdownTimer){clearInterval(countdownTimer);countdownTimer=null;}
-   showOnly("gamePanel");
-   renderGame();
-   syncCaller();
-   checkWinner();
-  }else{
-   $("playerCount").textContent="Players: "+players.length+" / "+MAX_PLAYERS;
-   if(roomData.matchOpen){
-    $("matchStatus").textContent="Waiting for players…";
-   }
-  }
- },e=>setGameStatus("Room error: "+errorText(e)));
+function cleanupListeners(){
 
- playersUnsub=onSnapshot(playersRef(),snap=>{
-  players=snap.docs.map(d=>d.data()).sort((a,b)=>(a.joinedAt||0)-(b.joinedAt||0));
-  $("playerCount").textContent="Players: "+players.length+" / "+MAX_PLAYERS;
-  if(roomData?.gameStarted||roomData?.gameWon)renderGame();
- },e=>setGameStatus("Player error: "+errorText(e)));
-}
-
-async function startGame(){
- if(!isHost||!roomId||!roomData||roomData.gameStarted)return;
-
- try{
-  const current=await getRoomPlayers(roomId);
-  if(current.length<2){
-   setGameStatus("Waiting for at least 2 players. Matchmaking will remain open.");
-   return;
-  }
-
-  await updateDoc(roomRef(),{
-   matchOpen:false,
-   gameStarted:true,
-   gameWon:false,
-   calledNumbers:[],
-   winnerUid:null,
-   winnerName:null,
-   gameStartedAt:Date.now()
-  });
- }catch(e){
-  setGameStatus("Could not start game: "+errorText(e));
- }
-}
-
-function syncCaller(){
- const active=!!roomData?.gameStarted&&!roomData?.gameWon;
- if(!active||!isHost){
-  if(callTimer){clearInterval(callTimer);callTimer=null;}
-  return;
- }
- if(callTimer)return;
-
- callTimer=setInterval(async()=>{
-  if(!roomData?.gameStarted||roomData?.gameWon||!isHost){
-   clearInterval(callTimer);
-   callTimer=null;
-   return;
-  }
-  await callNextNumber();
- },CALL_SECONDS*1000);
-}
-
-async function callNextNumber(){
- if(!isHost||!roomData?.gameStarted||roomData?.gameWon)return;
-
- try{
-  let called=null;
-  await runTransaction(db,async tx=>{
-   const snap=await tx.get(roomRef());
-   if(!snap.exists())throw new Error("Game room not found.");
-   const data=snap.data();
-   if(data.hostUid!==user.uid||!data.gameStarted||data.gameWon)return;
-
-   const old=data.calledNumbers||[];
-   if(old.length>=500){
-    tx.update(roomRef(),{gameStarted:false,matchOpen:false});
-    return;
-   }
-
-   let n;
-   do{n=randomInt(1,500)}while(old.includes(n));
-   called=n;
-   tx.update(roomRef(),{calledNumbers:[...old,n]});
-  });
-
-  if(called!==null&&"speechSynthesis"in window){
-   speechSynthesis.cancel();
-   const speech=new SpeechSynthesisUtterance(String(called));
-   speech.rate=.9;
-   speechSynthesis.speak(speech);
-  }
- }catch(e){
-  setGameStatus("Number call failed: "+errorText(e));
- }
-}
-
-let checkingWinner=false;
-async function checkWinner(){
- if(!isHost||!roomData?.gameStarted||roomData?.gameWon||checkingWinner)return;
-
- const calls=roomData.calledNumbers||[];
- const winner=players.find(p=>cardHasTwoRows(p.card,calls));
- if(!winner)return;
-
- checkingWinner=true;
- try{
-  await runTransaction(db,async tx=>{
-   const snap=await tx.get(roomRef());
-   if(!snap.exists())return;
-   const latest=snap.data();
-   if(latest.hostUid!==user.uid||!latest.gameStarted||latest.gameWon)return;
-
-   const latestCalls=latest.calledNumbers||[];
-   if(!cardHasTwoRows(winner.card,latestCalls))return;
-
-   tx.update(roomRef(),{
-    gameStarted:false,
-    gameWon:true,
-    matchOpen:false,
-    winnerUid:winner.uid,
-    winnerName:winner.name,
-    winningCardId:winner.cardId,
-    endedAt:serverTimestamp()
-   });
-  });
- }catch(e){
-  setGameStatus("Winner check failed: "+errorText(e));
- }finally{
-  checkingWinner=false;
- }
-}
-
-async function leaveGame(){
- if(!confirm("Leave this game?"))return;
- leaving=true;
  if(countdownTimer)clearInterval(countdownTimer);
+
  if(callTimer)clearInterval(callTimer);
+
  if(roomUnsub)roomUnsub();
+
  if(playersUnsub)playersUnsub();
 
  countdownTimer=null;
  callTimer=null;
  roomUnsub=null;
  playersUnsub=null;
+}
+
+function listenToRoom(){
+
+ if(roomUnsub)roomUnsub();
+
+ if(playersUnsub)playersUnsub();
+
+ roomUnsub=onSnapshot(roomRef(),snap=>{
+
+  if(!snap.exists()){
+
+   setGameStatus("This game room is no longer available.");
+
+   return;
+  }
+
+  roomData=snap.data();
+
+  isHost=roomData.hostUid===user.uid;
+
+  if(roomData.gameStarted||roomData.gameWon){
+
+   if(countdownTimer){
+    clearInterval(countdownTimer);
+    countdownTimer=null;
+   }
+
+   showOnly("gamePanel");
+
+   renderGame();
+
+   syncCaller();
+
+   checkWinner();
+
+  }else{
+
+   if(roomData.matchOpen){
+
+    $("matchStatus").textContent="Waiting for players…";
+
+   }else{
+
+    $("matchStatus").textContent="Game is not accepting players.";
+
+   }
+
+  }
+
+ },e=>{
+
+  setGameStatus("Room error: "+errorText(e));
+
+ });
+
+ playersUnsub=onSnapshot(playersRef(),snap=>{
+
+  players=snap.docs.map(d=>d.data()).sort(
+   (a,b)=>(a.joinedAt||0)-(b.joinedAt||0)
+  );
+
+  $("playerCount").textContent=
+   "Players: "+players.length+" / "+MAX_PLAYERS;
+
+  if(roomData?.gameStarted||roomData?.gameWon){
+
+   renderGame();
+
+   checkWinner();
+
+  }
+
+ },e=>{
+
+  setGameStatus("Player error: "+errorText(e));
+
+ });
+
+}
+
+
+/* START GAME */
+
+async function startGame(){
+
+ if(!isHost||
+    !roomId||
+    !roomData||
+    roomData.gameStarted||
+    roomData.gameWon||
+    starting)return;
+
+ starting=true;
+
+ try{
+
+  const current=await getRoomPlayers(roomId);
+
+  if(current.length<2){
+
+   const nextDeadline=Date.now()+RETRY_SECONDS*1000;
+
+   await updateDoc(roomRef(),{
+
+    matchOpen:true,
+
+    matchDeadlineMs:nextDeadline
+
+   });
+
+   $("matchStatus").textContent=
+    "Waiting for at least 2 players. Trying again in 20 seconds.";
+
+   return;
+  }
+
+  if(current.length>MAX_PLAYERS){
+
+   throw new Error("Maximum player limit reached.");
+
+  }
+
+  await updateDoc(roomRef(),{
+
+   matchOpen:false,
+
+   gameStarted:true,
+
+   gameWon:false,
+
+   calledNumbers:[],
+
+   winnerUid:null,
+
+   winnerName:null,
+
+   gameStartedAt:Date.now()
+
+  });
+
+ }catch(e){
+
+  setGameStatus("Could not start game: "+errorText(e));
+
+ }finally{
+
+  starting=false;
+
+ }
+
+}
+
+
+/* AUTOMATIC NUMBER CALLING */
+
+function syncCaller(){
+
+ const active=
+  !!roomData?.gameStarted&&
+  !roomData?.gameWon;
+
+ if(!active||!isHost){
+
+  if(callTimer){
+   clearInterval(callTimer);
+   callTimer=null;
+  }
+
+  return;
+ }
+
+ if(callTimer)return;
+
+ callTimer=setInterval(async()=>{
+
+  if(!roomData?.gameStarted||
+     roomData?.gameWon||
+     !isHost){
+
+   clearInterval(callTimer);
+   callTimer=null;
+
+   return;
+  }
+
+  await callNextNumber();
+
+ },CALL_SECONDS*1000);
+
+}
+
+
+/* CALL NEXT NUMBER */
+
+async function callNextNumber(){
+
+ if(!isHost||
+    !roomData?.gameStarted||
+    roomData?.gameWon)return;
+
+ try{
+
+  let called=null;
+
+  await runTransaction(db,async tx=>{
+
+   const snap=await tx.get(roomRef());
+
+   if(!snap.exists())throw new Error("Game room not found.");
+
+   const data=snap.data();
+
+   if(data.hostUid!==user.uid||
+      !data.gameStarted||
+      data.gameWon)return;
+
+   const old=data.calledNumbers||[];
+
+   if(old.length>=500){
+
+    tx.update(roomRef(),{
+     gameStarted:false,
+     matchOpen:false
+    });
+
+    return;
+   }
+
+   let n;
+
+   do{
+
+    n=randomInt(1,500);
+
+   }while(old.includes(n));
+
+   called=n;
+
+   tx.update(roomRef(),{
+
+    calledNumbers:[...old,n]
+
+   });
+
+  });
+
+  if(called!==null&&"speechSynthesis"in window){
+
+   speechSynthesis.cancel();
+
+   const speech=new SpeechSynthesisUtterance(String(called));
+
+   speech.rate=.9;
+
+   speechSynthesis.speak(speech);
+
+  }
+
+ }catch(e){
+
+  setGameStatus("Number call failed: "+errorText(e));
+
+ }
+
+}
+
+
+/* AUTOMATIC WINNER CHECK */
+
+async function checkWinner(){
+
+ if(!isHost||
+    !roomData?.gameStarted||
+    roomData?.gameWon||
+    checkingWinner)return;
+
+ const calls=roomData.calledNumbers||[];
+
+ const winner=players.find(p=>
+  cardHasTwoRows(p.card,calls)
+ );
+
+ if(!winner)return;
+
+ checkingWinner=true;
+
+ try{
+
+  await runTransaction(db,async tx=>{
+
+   const snap=await tx.get(roomRef());
+
+   if(!snap.exists())return;
+
+   const latest=snap.data();
+
+   if(latest.hostUid!==user.uid||
+      !latest.gameStarted||
+      latest.gameWon)return;
+
+   const latestCalls=latest.calledNumbers||[];
+
+   if(!cardHasTwoRows(winner.card,latestCalls))return;
+
+   tx.update(roomRef(),{
+
+    gameStarted:false,
+
+    gameWon:true,
+
+    matchOpen:false,
+
+    winnerUid:winner.uid,
+
+    winnerName:winner.name,
+
+    winningCardId:winner.cardId,
+
+    endedAt:serverTimestamp()
+
+   });
+
+  });
+
+ }catch(e){
+
+  setGameStatus("Winner check failed: "+errorText(e));
+
+ }finally{
+
+  checkingWinner=false;
+
+ }
+
+}
+
+
+/* LEAVE GAME */
+
+async function leaveGame(){
+
+ if(!confirm("Leave this game?"))return;
+
+ if(leaving)return;
+
+ leaving=true;
+
+ const oldRoom=roomId;
+ const wasHost=isHost;
+
+ cleanupListeners();
+
+ try{
+
+  if(oldRoom&&user){
+
+   if(wasHost){
+
+    await updateDoc(doc(db,"rooms",oldRoom),{
+     matchOpen:false,
+     matchmaking:false
+    });
+
+   }
+
+   await deleteDoc(
+    doc(db,"rooms",oldRoom,"players",user.uid)
+   );
+
+  }
+
+ }catch(e){
+
+  console.warn("Leave cleanup:",e);
+
+ }
 
  roomId=null;
  roomData=null;
  players=[];
- myPlayer=null;
  isHost=false;
+
  leaving=false;
 
  showOnly("home");
+
  $("findBtn").disabled=false;
+
  setHomeStatus("You left the game.");
+
 }
+
+
+/* BUTTONS */
 
 $("findBtn").addEventListener("click",findMatch);
+
 $("cancelBtn").addEventListener("click",leaveGame);
+
 $("leaveBtn").addEventListener("click",leaveGame);
 
+
+/* FIREBASE AUTHENTICATION */
+
 onAuthStateChanged(auth,async u=>{
+
  if(u){
+
   user=u;
-  setHomeStatus("Connected. Enter your name and find a game.");
+
+  setHomeStatus(
+   "Connected. Enter your name and find a game."
+  );
+
  }else{
+
   try{
+
    await signInAnonymously(auth);
+
   }catch(e){
-   setHomeStatus("Sign-in failed: "+errorText(e));
+
+   setHomeStatus(
+    "Sign-in failed: "+errorText(e)
+   );
+
   }
+
  }
-});
-</script>
-</body>
-  </html>(n)+"-"+n;
-    $("history").appendChild(s);
-  });
 
-  $("startBtn").disabled=!isHost||!!roomData.gameStarted||!!roomData.gameWon;
-  $("callBtn").disabled=!isHost||!roomData.gameStarted||!!roomData.gameWon||calls.length>=75;
-  $("newRoundBtn").disabled=!isHost;
-  const root=$("players");
-  root.replaceChildren();
-
-  playerDocs.forEach(p=>{
-    const box=document.createElement("section");
-    box.className="player";
-    const title=document.createElement("h3");
-    title.textContent=p.name+(p.uid===user?.uid?" (you)":"");
-    box.appendChild(title);
-
-    const id=document.createElement("div");
-    id.className="cardid";
-    id.textContent="CARD NUMBER: "+p.cardId;
-    box.appendChild(id);
-
-    const grid=document.createElement("div");
-    grid.className="grid";
-    ["B","I","N","G","O"].forEach(l=>{
-      const e=document.createElement("div");
-      e.className="cell head";
-      e.textContent=l;
-      grid.appendChild(e);
-    });
-
-    for(let r=0;r<5;r++){
-      for(let c=0;c<5;c++){
-        const e=document.createElement("div");
-        e.className="cell";
-        const v=r===2&&c===2?"FREE":cardValue(p,c,r);
-        e.textContent=v??"—";
-        if(v==="FREE")e.classList.add("free","marked");
-        else if(calls.includes(Number(v)))e.classList.add("marked");
-        grid.appendChild(e);
-      }
-    }
-    box.appendChild(grid);
-    root.appendChild(box);
-  });
-
-  if(roomData.gameWon){
-    setStatus("🎉 BINGO! "+(roomData.winnerName||"A player")+" wins! The game has stopped.");
-  }
-}
-
-async function createRoom(){
-  if(!user){setStatus("Signing in… try again in a moment.");return;}
-  $("createBtn").disabled=true;
-  setStatus("Creating room…");
-  const name=cleanName();
-  roomId=Array.from({length:6},()=>"ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789"[rand(0,35)]).join("");
-
-  const player={
-    uid:user.uid,
-    name,
-    cardId:String(rand(100000,999999)),
-    cols:makeCard(),
-    joinedAt:Date.now()
-  };
-
-  try{
-    await setDoc(doc(db,"rooms",roomId),{
-      hostUid:user.uid,
-      hostName:name,
-      gameStarted:false,
-      gameWon:false,
-      calledNumbers:[],
-      winnerUid:null,
-      winnerName:null,
-      createdAt:serverTimestamp()
-    });
-    await setDoc(playerRef(user.uid),player);
-    isHost=true;
-    showRoom();
-    listenRoom();
-    setStatus("Room created. Share the code with your players.");
-  }catch(e){
-    roomId=null;
-    setStatus("Could not create room: "+friendlyError(e));
-  }finally{
-    $("createBtn").disabled=false;
-  }
-}
-
-async function joinRoom(){
-  if(!user){setStatus("Signing in… try again in a moment.");return;}
-  const code=$("roomInput").value.trim().toUpperCase();
-  if(!/^[A-Z0-9]{6}$/.test(code)){
-    alert("Enter the 6-character room code.");
-    return;
-  }
-
-  try{
-    const ref=doc(db,"rooms",code);
-    const snap=await getDoc(ref);
-    if(!snap.exists()){
-      alert("Room not found. Check the code.");
-      return;
-    }
-
-    const data=snap.data();
-    if(data.gameWon){
-      alert("This round has ended. Ask the host to start a new round.");
-      return;
-    }
-
-    roomId=code;
-    roomData=data;
-    isHost=data.hostUid===user.uid;
-    const pRef=playerRef(user.uid);
-    const old=await getDoc(pRef);
-
-    const player=old.exists()?old.data():{
-      uid:user.uid,
-      name:cleanName(),
-      cardId:String(rand(100000,999999)),
-      cols:makeCard(),
-      joinedAt:Date.now()
-    };
-
-    await setDoc(pRef,player,{merge:true});
-    showRoom();
-    listenRoom();
-    setStatus("Connected to room "+roomId+".");
-  }catch(e){
-    roomId=null;
-    setStatus("Could not join room: "+friendlyError(e));
-  }
-}
-
-async function checkAutomaticWinner(){
-  if(!isHost||!roomId||!roomData?.gameStarted||roomData?.gameWon||checkingAutomaticWinner)return;
-  const winner=playerDocs.find(p=>cardHasWin(p,roomData.calledNumbers||[]));
-  if(!winner)return;
-  checkingAutomaticWinner=true;
-
-  try{
-    const activeRoom=roomRef();
-    await runTransaction(db,async tx=>{
-      const snap=await tx.get(activeRoom);
-      if(!snap.exists())return;
-      const latest=snap.data();
-      if(latest.hostUid!==user.uid||!latest.gameStarted||latest.gameWon)return;
-      if(!cardHasWin(winner,latest.calledNumbers||[]))return;
-      tx.update(activeRoom,{
-        gameWon:true,
-        gameStarted:false,
-        winnerUid:winner.uid,
-        winnerName:winner.name,
-        winningCardId:winner.cardId,
-        endedAt:serverTimestamp()
-      });
-    });
-  }catch(e){
-    setStatus("Winner check failed: "+friendlyError(e));
-  }finally{
-    checkingAutomaticWinner=false;
-  }
-}
-
-function syncAutoCaller(){
-  const shouldRun=isHost&&!!roomId&&!!roomData?.gameStarted&&
-    !roomData?.gameWon&&(roomData?.calledNumbers||[]).length<75;
-
-  if(!shouldRun){
-    if(autoCallTimer){
-      clearInterval(autoCallTimer);
-      autoCallTimer=null;
-    }
-    return;
-  }
-
-  if(!autoCallTimer){
-    autoCallTimer=setInterval(async()=>{
-      if(autoCallBusy)return;
-      if(!isHost||!roomData?.gameStarted||roomData.gameWon){
-        syncAutoCaller();
-        return;
-      }
-      autoCallBusy=true;
-      try{
-        await callNumber();
-      }finally{
-        autoCallBusy=false;
-      }
-    },AUTO_CALL_INTERVAL_MS);
-  }
-}
-
-function listenRoom(){
-  if(roomUnsub)roomUnsub();
-  if(playerUnsub)playerUnsub();
-
-  roomUnsub=onSnapshot(roomRef(),snap=>{
-    if(!snap.exists()){
-      setStatus("This room no longer exists.");
-      return;
-    }
-    roomData=snap.data();
-    render();
-    checkAutomaticWinner();
-    syncAutoCaller();
-  },e=>setStatus("Room sync error: "+friendlyError(e)));
-
-  playerUnsub=onSnapshot(collection(db,"rooms",roomId,"players"),snap=>{
-    playerDocs=snap.docs.map(d=>d.data())
-      .sort((a,b)=>(a.joinedAt||0)-(b.joinedAt||0));
-    render();
-    checkAutomaticWinner();
-  },e=>setStatus("Player sync error: "+friendlyError(e)));
-}
-
-async function startGame(){
-  if(!isHost||!roomId)return;
-  try{
-    await updateDoc(roomRef(),{
-      gameStarted:true,
-      gameWon:false,
-      calledNumbers:[],
-      winnerUid:null,
-      winnerName:null,
-      roundStartedAt:Date.now()
-    });
-    setStatus("Game started. Numbers will be called every 5 seconds.");
-  }catch(e){
-    setStatus("Start failed: "+friendlyError(e));
-  }
-}
-
-async function callNumber(){
-  if(!isHost||!roomId||!roomData?.gameStarted||roomData?.gameWon)return;
-  try{
-    let calledN=null;
-    await runTransaction(db,async tx=>{
-      const snap=await tx.get(roomRef());
-      if(!snap.exists())throw new Error("Room not found.");
-      const data=snap.data();
-      if(data.hostUid!==user.uid||!data.gameStarted||data.gameWon){
-        throw new Error("Game is not active.");
-      }
-      const calls=data.calledNumbers||[];
-      if(calls.length>=75)throw new Error("All numbers have been called.");
-      let n;
-      do{n=rand(1,75);}while(calls.includes(n));
-      calledN=n;
-      tx.update(roomRef(),{calledNumbers:[...calls,n]});
-    });
-
-    setStatus("Next number will be called in 5 seconds.");
-    if(calledN!==null&&"speechSynthesis"in window){
-      speechSynthesis.cancel();
-      const u=new SpeechSynthesisUtterance(letterFor(calledN)+" "+calledN);
-      u.rate=.9;
-      speechSynthesis.speak(u);
-    }
-  }catch(e){
-    setStatus("Could not call number: "+friendlyError(e));
-  }
-}
-
-async function newRound(){
-  if(!isHost||!roomId)return;
-  try{
-    await updateDoc(roomRef(),{
-      gameStarted:false,
-      gameWon:false,
-      calledNumbers:[],
-      winnerUid:null,
-      winnerName:null,
-      roundStartedAt:Date.now()
-    });
-    setStatus("Round reset. Press Start Game when ready.");
-  }catch(e){
-    setStatus("Could not reset round: "+friendlyError(e));
-  }
-}
-
-async function leaveRoom(){
-  if(autoCallTimer){
-    clearInterval(autoCallTimer);
-    autoCallTimer=null;
-  }
-  if(roomUnsub)roomUnsub();
-  if(playerUnsub)playerUnsub();
-  roomUnsub=playerUnsub=null;
-  roomId=null;
-  roomData=null;
-  playerDocs=[];
-  isHost=false;
-
-  $("roomPanel").classList.add("hidden");
-  $("entryPanel").classList.remove("hidden");
-  $("roomInput").value="";
-  setStatus("Left room.");
-}
-
-/* CHU Bingo Wallet */
-let walletReturnToRoom=false;
-
-function openWallet(){
-  walletReturnToRoom=!$("roomPanel").classList.contains("hidden");
-  $("entryPanel").classList.add("hidden");
-  $("roomPanel").classList.add("hidden");
-  $("walletPanel").classList.remove("hidden");
-
-  $("walletAccountState").textContent=user
-    ?"Account connected. Payo checkout is available for order creation."
-    :"Connecting to account…";
-
-  $("walletHistory").textContent=
-    "Verified transaction history is not connected yet.";
-}
-
-function closeWallet(){
-  $("walletPanel").classList.add("hidden");
-  if(walletReturnToRoom&&roomId){
-    $("roomPanel").classList.remove("hidden");
-  }else{
-    $("entryPanel").classList.remove("hidden");
-  }
-}
-
-function walletStatus(message){
-  $("walletStatus").textContent=message;
-}
-
-async function requestWalletDeposit(){
-  if(!user){
-    walletStatus("Please wait for account connection.");
-    return;
-  }
-
-  const amount=Number($("depositAmount").value);
-  if(!Number.isInteger(amount)||amount<1||amount>100000){
-    walletStatus("Enter a whole amount between 1 and 100000 ETB.");
-    return;
-  }
-
-  const button=$("depositBtn");
-
-  try{
-    button.disabled=true;
-    walletStatus("Connecting to Payo…");
-
-    const token=await user.getIdToken();
-
-    const response=await fetch(
-      "https://chu-bingo-bot.bobitesfaye600.workers.dev/payo/create-order",
-      {
-        method:"POST",
-        headers:{
-          "Content-Type":"application/json",
-          "Authorization":"Bearer "+token
-        },
-        body:JSON.stringify({
-          amount:amount,
-          userId:user.uid
-        })
-      }
-    );
-
-    const responseText=await response.text();
-    let result;
-
-    try{
-      result=JSON.parse(responseText);
-    }catch{
-      throw new Error("Payment server returned an invalid response. Please check the Worker.");
-    }
-
-    if(!response.ok||!result.paymentUrl){
-      throw new Error(result.error||"Payo could not create the payment.");
-    }
-
-    walletStatus("Payment order created. Opening Payo checkout…");
-    window.location.href=result.paymentUrl;
-
-  }catch(error){
-    walletStatus("Payment setup failed: "+error.message);
-    button.disabled=false;
-  }
-}
-
-$("walletFromEntry").addEventListener("click",openWallet);
-$("walletFromRoom").addEventListener("click",openWallet);
-$("walletBackBtn").addEventListener("click",closeWallet);
-$("depositBtn").addEventListener("click",requestWalletDeposit);
-
-$("refreshWallet").addEventListener("click",()=>{
-  $("walletHistory").textContent=
-    "Verified transaction history is not connected yet.";
-  walletStatus("Verified transaction history is not connected yet.");
 });
 
-$("createBtn").addEventListener("click",createRoom);
-$("joinBtn").addEventListener("click",joinRoom);
-$("startBtn").addEventListener("click",startGame);
-$("callBtn").addEventListener("click",callNumber);
-$("newRoundBtn").addEventListener("click",newRound);
-$("leaveBtn").addEventListener("click",leaveRoom);
-
-/* Firebase sign-in */
-onAuthStateChanged(auth,async u=>{
-  if(u){
-    user=u;
-    setStatus("Signed in. Create a room or join with a code.");
-    $("walletAccountState").textContent=
-      "Account connected. Payo deposits use secure checkout.";
-  }else{
-    try{
-      await signInAnonymously(auth);
-    }catch(e){
-      const message="Sign-in failed: "+friendlyError(e)+
-        " Enable Anonymous sign-in in Firebase Console.";
-      setStatus(message);
-      $("walletAccountState").textContent=message;
-      walletStatus(message);
-    }
-  }
-});
 </script>
-
-<!-- CHU BINGO FUTURE COMMISSION SIMULATOR — DEMO ONLY -->
-<section id="chuCommissionDemo" style="font-family:Arial,sans-serif;max-width:760px;margin:24px auto;padding:18px;border:2px solid #167d53;border-radius:14px;background:#f5fff9;color:#153d2c;">
-  <h2>💰 CHU Bingo — Commission Simulator</h2>
-  <p><strong>DEMO ONLY — No real money is earned or transferred.</strong></p>
-  <p>Estimated operator commission: <strong>10% per game</strong></p>
-  <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;">
-    <div style="background:white;padding:12px;border-radius:8px;">
-      <small>Demo commission total</small>
-      <h3 id="chuDemoTotal">0.00 ETB</h3>
-    </div>
-    <div style="background:white;padding:12px;border-radius:8px;">
-      <small>Games recorded</small>
-      <h3 id="chuDemoGames">0</h3>
-    </div>
-    <div style="background:white;padding:12px;border-radius:8px;">
-      <small>Latest game commission</small>
-      <h3 id="chuDemoLatest">0.00 ETB</h3>
-    </div>
-  </div>
-  <hr>
-  <h3>Record a demo game</h3>
-  <label for="chuDemoPot">Total amount from all players (ETB):</label>
-  <input id="chuDemoPot" type="number" min="0.01" step="0.01" placeholder="Example: 100"
-    style="box-sizing:border-box;width:100%;padding:12px;margin:8px 0;">
-  <button id="chuDemoRecord" type="button"
-    style="padding:12px;background:#167d53;color:white;border:0;border-radius:8px;cursor:pointer;">
-    Record Demo Game
-  </button>
-  <p id="chuDemoMessage" role="status"></p>
-  <hr>
-  <h3>🔮 Future commission estimator</h3>
-  <label for="chuDemoAverage">Average total amount per game (ETB):</label>
-  <input id="chuDemoAverage" type="number" min="0" step="0.01" value="100"
-    style="box-sizing:border-box;width:100%;padding:10px;margin:6px 0;">
-  <label for="chuDemoCount">Number of future games:</label>
-  <input id="chuDemoCount" type="number" min="0" max="1000000" step="1" value="100"
-    style="box-sizing:border-box;width:100%;padding:10px;margin:6px 0;">
-  <div style="background:white;padding:14px;border-radius:8px;margin-top:10px;">
-    <p>Estimated total from games:</p>
-    <h3 id="chuDemoProjection">1,000.00 ETB</h3>
-    <p id="chuDemoFormula">100 games × 100 ETB × 10%</p>
-  </div>
-  <hr>
-  <h3>📋 Demo commission history</h3>
-  <button id="chuDemoClear" type="button"
-    style="padding:9px;background:#777;color:white;border:0;border-radius:6px;cursor:pointer;">
-    Clear Demo History
-  </button>
-  <div style="overflow-x:auto;">
-    <table style="width:100%;margin-top:12px;border-collapse:collapse;background:white;">
-      <thead>
-        <tr>
-          <th style="padding:8px;border-bottom:1px solid #ccc;">Game</th>
-          <th style="padding:8px;border-bottom:1px solid #ccc;">Total (ETB)</th>
-          <th style="padding:8px;border-bottom:1px solid #ccc;">10% demo commission</th>
-        </tr>
-      </thead>
-      <tbody id="chuDemoHistory">
-        <tr><td colspan="3" style="padding:10px;">No demo games recorded yet.</td></tr>
-      </tbody>
-    </table>
-  </div>
-  <p style="font-size:12px;color:#555;">Demo records are stored in this browser only. They are not your real wallet balance, are not synchronized to Firebase, and do not represent payable funds.</p>
-</section>
-
-<script>
-(function () {
-  const prefix = "chuBingoCommissionDemo_v1";
-  const $ = id => document.getElementById(id);
-  const money = n => Number(n).toLocaleString(undefined, {
-    minimumFractionDigits: 2, maximumFractionDigits: 2
-  }) + " ETB";
-
-  let games = [];
-  try {
-    const saved = localStorage.getItem(prefix);
-    if (saved) {
-      const parsed = JSON.parse(saved);
-      if (Array.isArray(parsed)) games = parsed;
-    }
-  } catch (e) {}
-
-  function save() {
-    try {
-      localStorage.setItem(prefix, JSON.stringify(games));
-    } catch (e) {
-      $("chuDemoMessage").textContent =
-        "Browser storage is unavailable. Demo records may not persist.";
-    }
-  }
-
-  function render() {
-    const total = games.reduce((sum, game) => sum + game.commission, 0);
-    $("chuDemoTotal").textContent = money(total);
-    $("chuDemoGames").textContent = games.length;
-    $("chuDemoLatest").textContent =
-      games.length ? money(games[games.length - 1].commission) : money(0);
-
-    const body = $("chuDemoHistory");
-    body.replaceChildren();
-
-    if (!games.length) {
-      const row = body.insertRow();
-      const cell = row.insertCell();
-      cell.colSpan = 3;
-      cell.textContent = "No demo games recorded yet.";
-      cell.style.padding = "10px";
-    } else {
-      games.slice().reverse().forEach(game => {
-        const row = body.insertRow();
-        [game.id, money(game.pot), money(game.commission)].forEach(value => {
-          const cell = row.insertCell();
-          cell.textContent = value;
-          cell.style.padding = "8px";
-          cell.style.borderBottom = "1px solid #eee";
-        });
-      });
-    }
-    estimate();
-  }
-
-  function estimate() {
-    const average = Number($("chuDemoAverage").value);
-    const count = Number($("chuDemoCount").value);
-    const valid = Number.isFinite(average) && average >= 0 &&
-      Number.isFinite(count) && count >= 0 &&
-      Number.isInteger(count) && count <= 1000000;
-
-    if (!valid) {
-      $("chuDemoProjection").textContent = "Enter valid values";
-      $("chuDemoFormula").textContent = "Average and game count must be non-negative.";
-      return;
-    }
-
-    $("chuDemoProjection").textContent = money(average * count * 0.10);
-    $("chuDemoFormula").textContent =
-      count + " games × " + money(average) + " × 10%";
-  }
-
-  $("chuDemoRecord").addEventListener("click", function () {
-    const pot = Number($("chuDemoPot").value);
-    if (!Number.isFinite(pot) || pot <= 0 || pot > 1000000000) {
-      $("chuDemoMessage").textContent =
-        "Enter a total game amount greater than zero.";
-      return;
-    }
-
-    games.push({
-      id: games.length ? Math.max(...games.map(g => g.id)) + 1 : 1,
-      pot: Math.round(pot * 100) / 100,
-      commission: Math.round(pot * 10) / 100
-    });
-
-    save();
-    render();
-    $("chuDemoPot").value = "";
-    $("chuDemoMessage").textContent =
-      "Demo game recorded. No real money was moved.";
-  });
-
-  $("chuDemoAverage").addEventListener("input", estimate);
-  $("chuDemoCount").addEventListener("input", estimate);
-
-  $("chuDemoClear").addEventListener("click", function () {
-    if (!confirm("Clear all commission simulator demo records in this browser?")) return;
-    games = [];
-    save();
-    render();
-    $("chuDemoMessage").textContent = "Demo history cleared.";
-  });
-
-  render();
-})();
-</script>
-<!-- END CHU BINGO COMMISSION SIMULATOR -->
-
 </body>
 </html>
