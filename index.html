@@ -1,159 +1,102 @@
-
-<!doctype html>
+<!DOCTYPE html>
 <html lang="en">
 <head>
-<meta charset="utf-8">
+<meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>CHU Bingo — Live Multiplayer</title>
+<title>CHU Bingo</title>
 <style>
 *{box-sizing:border-box}
-body{margin:0;background:#0b1238;color:#fff;font-family:Arial,sans-serif;text-align:center}
-header{background:#11194a;padding:18px;font-size:28px;font-weight:bold}
-.wrap{max-width:980px;margin:auto;padding:16px}
-.panel{background:#171f59;padding:18px;border-radius:15px;margin:14px 0}
-.row{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;align-items:center}
-input{padding:13px;border:0;border-radius:9px;font-size:16px;min-width:190px;max-width:100%}
-button{padding:13px 16px;border:0;border-radius:9px;background:#ffd32a;color:#111;font-size:16px;font-weight:bold;cursor:pointer;margin:3px}
-button:disabled{opacity:.45;cursor:not-allowed}
-.secondary{background:#b9c7ff}
-.danger{background:#ff8c8c}
-.call{background:#2912a8;border-radius:18px;padding:20px;max-width:440px;margin:18px auto}
-.big{font-size:52px;font-weight:bold;margin:6px}
-.small{font-size:13px;color:#cbd5ff;line-height:1.5}
-.status{min-height:24px;font-weight:bold;margin:12px 0}
+body{margin:0;background:#071426;color:#fff;font-family:Arial,sans-serif;text-align:center}
+header{background:#102747;padding:18px;font-size:25px;font-weight:bold}
+main{max-width:850px;margin:auto;padding:12px}
+.panel{background:#142b4b;border-radius:15px;padding:17px;margin:12px 0}
+button,input{padding:13px;border:0;border-radius:9px;font-size:16px;margin:5px}
+button{background:#ffd43b;color:#172033;font-weight:bold;cursor:pointer}
+button:disabled{opacity:.45}
+.secondary{background:#b9d5ff}
+.danger{background:#ff9292}
+input{width:min(100%,330px)}
+.hidden{display:none!important}
+.small{font-size:13px;color:#c7d8ed;line-height:1.5}
+.status{min-height:24px;color:#ffdf65;font-weight:bold;margin:12px}
+.big{font-size:48px;font-weight:bold;margin:12px}
+.countdown{font-size:38px;color:#ffdc57;font-weight:bold}
+.callbox{background:#071b35;border-radius:15px;padding:15px;margin:15px auto;max-width:400px}
+.history{display:flex;flex-wrap:wrap;gap:5px;justify-content:center}
+.history span{background:#29466c;padding:7px;border-radius:6px}
 .players{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px}
-.player{background:#171f59;padding:13px;border-radius:14px}
-.player h3{margin:6px}
-.cardid{font-size:12px;color:#cbd5ff;margin-bottom:9px}
+.player{background:#203b5d;padding:12px;border-radius:12px}
 .grid{display:grid;grid-template-columns:repeat(5,1fr);gap:4px}
-.cell{background:#fff;color:#111;aspect-ratio:1;display:flex;align-items:center;justify-content:center;border-radius:5px;font-size:clamp(13px,2.6vw,20px);font-weight:bold}
-.head{background:#ffd32a}
-.marked{background:#20d46b;color:#fff}
-.free{background:#ff8c00;color:#fff}
-.history{display:flex;gap:5px;flex-wrap:wrap;justify-content:center}
-.history span{background:#333b78;padding:6px 8px;border-radius:6px}
-.hidden{display:none}
-.wallet-panel{max-width:700px;margin:14px auto;text-align:left}
-.wallet-panel input{width:100%;max-width:none;margin:6px 0}
-.wallet-panel button{margin:6px 0}
-.room-code{font-size:25px;font-weight:bold;letter-spacing:3px;color:#ffd32a}
-a{color:#ffd32a}
-@media(max-width:450px){.wrap{padding:9px}.panel{padding:12px}.big{font-size:42px}}
+.cell{background:#fff;color:#111;aspect-ratio:1;display:flex;align-items:center;justify-content:center;border-radius:5px;font-size:clamp(12px,3vw,19px);font-weight:bold}
+.head{background:#ffd43b}
+.marked{background:#19c878;color:#fff}
+.free{background:#ff8c32;color:#fff}
+a{color:#ffdc57}
+@media(max-width:450px){main{padding:7px}.panel{padding:11px}.big{font-size:40px}}
 </style>
 </head>
 <body>
-<header>🎱 CHU BINGO — LIVE MULTIPLAYER</header>
+<header>🎱 CHU BINGO</header>
+<main>
 
-<main class="wrap">
-
-<section id="hostingWarning" class="panel hidden">
-<h2>Open CHU Bingo through your website</h2>
-<p>This page needs an HTTPS website to connect to Firebase.</p>
-<p><a href="https://adda855.github.io/chu-bingo/">Open CHU Bingo website</a></p>
+<section class="panel" id="home">
+<h2>Automatic Bingo Matchmaking</h2>
+<p class="small">Join automatically. No room code needed.</p>
+<input id="playerName" maxlength="25" placeholder="Enter your player name">
+<br>
+<button id="findBtn">🎮 FIND A GAME</button>
+<p class="small">Game numbers: 1–500 · Waiting time: 40 seconds · Maximum: 500 players</p>
+<p><b>Playing amount: 20 ETB</b></p>
+<p class="small">Real-money charging is not active in this version.</p>
+<div id="homeStatus" class="status">Connecting to CHU Bingo…</div>
+<p><a href="wallet.html">💳 Open Cash Wallet</a></p>
 </section>
 
-<section class="panel" id="entryPanel">
-<div class="row">
-<button id="walletFromEntry" class="secondary">💳 Wallet</button>
-</div>
-<h2>Join or create a game</h2>
-<p class="small">Create a room and share the six-character code with your players.</p>
-<div class="row">
-<input id="playerName" maxlength="30" placeholder="Your player name">
-<button id="createBtn">Create Room</button>
-</div>
-<div class="row">
-<input id="roomInput" maxlength="6" placeholder="6-character room code">
-<button id="joinBtn" class="secondary">Join Room</button>
-</div>
-<div id="entryStatus" class="status">Connecting to Firebase…</div>
+<section class="panel hidden" id="matchPanel">
+<h2>Finding Players</h2>
+<div class="countdown" id="countdown">40</div>
+<p id="matchStatus">Looking for players…</p>
+<p id="playerCount">Players: 1 / 500</p>
+<button class="danger" id="cancelBtn">Cancel Matchmaking</button>
 </section>
 
-<section class="panel hidden" id="roomPanel">
-<div class="small">ROOM CODE — share this with players</div>
-<div class="room-code" id="roomCodeLabel">------</div>
-<div class="small" id="roleLabel"></div>
-<div class="row">
-<button id="walletFromRoom" class="secondary">💳 Wallet</button>
-<button id="startBtn">▶ Start Game</button>
-<button id="callBtn" disabled>📢 Call Number</button>
-<button id="newRoundBtn" class="secondary">🔄 New Round</button>
-<button id="leaveBtn" class="danger">Leave Room</button>
+<section class="panel hidden" id="gamePanel">
+<h2>CHU BINGO GAME</h2>
+<p id="gameInfo" class="small"></p>
+<div class="callbox">
+<div>CURRENT NUMBER</div>
+<div class="big" id="currentNumber">---</div>
+<div id="gameStatus" class="status">Waiting for game…</div>
 </div>
-<div class="call">
-<div>CURRENT CALL</div>
-<div id="currentCall" class="big">---</div>
-<div id="status" class="status">Connecting to room…</div>
-</div>
-<div class="panel">
-<b>Called Numbers</b>
-<div id="history" class="history">No numbers called yet</div>
-</div>
-<h2>Players and cards</h2>
-<div id="players" class="players"></div>
-<p class="small">Cards and calls sync through Firebase. Only the host can control the game.</p>
+<h3>Called Numbers</h3>
+<div class="history" id="history">No numbers called</div>
+<h3>Players and Bingo Cards</h3>
+<div class="players" id="players"></div>
+<button class="danger" id="leaveBtn">Leave Game</button>
 </section>
 
-<section class="panel wallet-panel hidden" id="walletPanel">
-<div class="row">
-<button id="walletBackBtn" class="secondary">← Back to Bingo</button>
-</div>
-
-<h2>💳 CHU Bingo Wallet</h2>
-<p id="walletAccountState" class="small">Connecting to account…</p>
-
-<div class="panel">
-<h3>Available balance</h3>
-<div id="walletBalance" style="font-size:36px;font-weight:bold;color:#ffd32a">Not connected</div>
-<p class="small">Only verified payments can be added to your wallet balance.</p>
-</div>
-
-<div class="panel">
-<h3>Deposit Money (ETB)</h3>
-<p class="small">Continue to secure Payo checkout to create a payment order.</p>
-<input id="depositAmount" type="number" min="1" max="100000" step="1" placeholder="Enter deposit amount in ETB">
-<button id="depositBtn">Continue to Payo Payment</button>
-</div>
-
-<div class="panel">
-<h3>Withdraw Money (ETB)</h3>
-<p class="small">Withdrawals are not available until secure payout processing is connected and authorized.</p>
-<input id="withdrawAmount" type="number" min="1" max="100000" placeholder="Withdrawal amount" disabled>
-<input id="payoutPhone" type="tel" placeholder="Payout phone" disabled>
-<button id="withdrawBtn" disabled>Withdrawals not yet available</button>
-</div>
-
-<div class="panel">
-<h3>Transaction History</h3>
-<button id="refreshWallet" class="secondary">Refresh history</button>
-<div id="walletHistory" class="small">Verified transaction history is not connected yet.</div>
-</div>
-
-<p id="walletStatus" class="status"></p>
-<p class="small">A payment order is not proof of payment. Wallet credit requires verified provider confirmation. Do not make a payment until checkout and provider approval have been confirmed.</p>
+<section class="panel">
+<p class="small">CHU Bingo · Multiplayer game · Wallet</p>
+<a href="wallet.html">Open Wallet</a>
 </section>
-
 </main>
-
-<script>
-if(location.protocol==="file:"){
-  document.getElementById("hostingWarning").classList.remove("hidden");
-}
-</script>
 
 <script type="module">
 import {initializeApp} from "https://www.gstatic.com/firebasejs/12.19.0/firebase-app.js";
 import {getAuth,signInAnonymously,onAuthStateChanged} from "https://www.gstatic.com/firebasejs/12.19.0/firebase-auth.js";
-import {getFirestore,doc,getDoc,setDoc,updateDoc,onSnapshot,collection,serverTimestamp,runTransaction} from "https://www.gstatic.com/firebasejs/12.19.0/firebase-firestore.js";
+import {
+ getFirestore,doc,getDoc,setDoc,updateDoc,onSnapshot,
+ collection,getDocs,serverTimestamp,runTransaction
+} from "https://www.gstatic.com/firebasejs/12.19.0/firebase-firestore.js";
 
 const firebaseConfig={
-  apiKey:"AIzaSyD42JZbRUjqVw0sqEO5aVA3HSdNQliB58o",
-  authDomain:"chubingo.firebaseapp.com",
-  projectId:"chubingo",
-  storageBucket:"chubingo.firebasestorage.app",
-  messagingSenderId:"420369208507",
-  appId:"1:420369208507:web:482edd0a65c65d06b6859e",
-  measurementId:"G-VCZR013WT4"
+ apiKey:"AIzaSyD42JZbRUjqVw0sqEO5aVA3HSdNQliB58o",
+ authDomain:"chubingo.firebaseapp.com",
+ projectId:"chubingo",
+ storageBucket:"chubingo.firebasestorage.app",
+ messagingSenderId:"420369208507",
+ appId:"1:420369208507:web:482edd0a65c65d06b6859e",
+ measurementId:"G-VCZR013WT4"
 };
 
 const app=initializeApp(firebaseConfig);
@@ -161,89 +104,467 @@ const auth=getAuth(app);
 const db=getFirestore(app);
 const $=id=>document.getElementById(id);
 
-const ranges=[[1,15],[16,30],[31,45],[46,60],[61,75]];
-let user=null,roomId=null,roomData=null,isHost=false;
-let playerUnsub=null,roomUnsub=null;
-let playerDocs=[],autoCallTimer=null,autoCallBusy=false;
-let checkingAutomaticWinner=false;
-const AUTO_CALL_INTERVAL_MS=5000;
+let user=null;
+let roomId=null;
+let roomData=null;
+let isHost=false;
+let myPlayer=null;
+let players=[];
+let roomUnsub=null;
+let playersUnsub=null;
+let countdownTimer=null;
+let callTimer=null;
+let matchStartedAt=0;
+let busy=false;
+let leaving=false;
+
+const WAIT_SECONDS=40;
+const CALL_SECONDS=5;
+const MAX_PLAYERS=500;
+const PLAY_AMOUNT=20;
+const COMMISSION_RATE=.15;
 
 const roomRef=()=>doc(db,"rooms",roomId);
+const playersRef=()=>collection(db,"rooms",roomId,"players");
 const playerRef=uid=>doc(db,"rooms",roomId,"players",uid);
-const rand=(min,max)=>Math.floor(Math.random()*(max-min+1))+min;
-const letterFor=n=>n<=15?"B":n<=30?"I":n<=45?"N":n<=60?"G":"O";
-const colNames=["B","I","N","G","O"];
+const randomInt=(min,max)=>Math.floor(Math.random()*(max-min+1))+min;
+
+function setHomeStatus(s){$("homeStatus").textContent=s}
+function setGameStatus(s){$("gameStatus").textContent=s}
 
 function makeCard(){
-  const cols=ranges.map(([min,max])=>{
-    const a=[];
-    while(a.length<5){
-      const n=rand(min,max);
-      if(!a.includes(n))a.push(n);
-    }
-    return a;
-  });
-  return {B:cols[0],I:cols[1],N:cols[2],G:cols[3],O:cols[4]};
+ const nums=[];
+ while(nums.length<25){
+  const n=randomInt(1,500);
+  if(!nums.includes(n))nums.push(n);
+ }
+ nums[12]="FREE";
+ return nums;
 }
 
-function cardValue(card,c,r){
-  if(!card)return undefined;
-  const source=card.cols||card;
-  const col=Array.isArray(source)?source[c]:source[colNames[c]];
-  return col?.[r];
+function makeCardId(){
+ return String(randomInt(100000,999999));
 }
 
-function cardHasWin(card,calls){
-  if(!card)return false;
-  const marked=v=>v==="FREE"||calls.includes(Number(v));
-  for(let r=0;r<5;r++){
-    if(Array.from({length:5},(_,c)=>r===2&&c===2?"FREE":cardValue(card,c,r)).every(marked))return true;
-  }
+function nameValue(){
+ return $("playerName").value.trim().slice(0,25)||"Player";
+}
+
+function showOnly(id){
+ ["home","matchPanel","gamePanel"].forEach(x=>$(x).classList.add("hidden"));
+ $(id).classList.remove("hidden");
+}
+
+function errorText(e){
+ if(e?.code==="permission-denied")
+  return "Firebase rules blocked this action. The matchmaking rules must be updated.";
+ if(e?.code==="auth/operation-not-allowed")
+  return "Enable Anonymous sign-in in Firebase Authentication.";
+ if(e?.code==="auth/network-request-failed")
+  return "Internet connection problem. Please try again.";
+ return e?.message||"Something went wrong.";
+}
+
+function cardHasTwoRows(card,calls){
+ if(!Array.isArray(card)||card.length!==25)return false;
+ let completeRows=0;
+ for(let r=0;r<5;r++){
+  let complete=true;
   for(let c=0;c<5;c++){
-    if(Array.from({length:5},(_,r)=>r===2&&c===2?"FREE":cardValue(card,c,r)).every(marked))return true;
+   const v=card[r*5+c];
+   if(v!=="FREE"&&!calls.includes(Number(v)))complete=false;
   }
-  if(Array.from({length:5},(_,i)=>i===2?"FREE":cardValue(card,i,i)).every(marked))return true;
-  if(Array.from({length:5},(_,i)=>i===2?"FREE":cardValue(card,4-i,i)).every(marked))return true;
-  return false;
+  if(complete)completeRows++;
+ }
+ return completeRows>=2;
 }
 
-function cleanName(){
-  return $("playerName").value.trim().slice(0,30)||"Player";
+function renderGame(){
+ if(!roomData)return;
+ const calls=roomData.calledNumbers||[];
+ $("currentNumber").textContent=calls.length?calls[calls.length-1]:"---";
+ $("history").replaceChildren();
+ if(!calls.length){
+  $("history").textContent="No numbers called";
+ }else{
+  calls.slice().reverse().forEach(n=>{
+   const s=document.createElement("span");
+   s.textContent=n;
+   $("history").appendChild(s);
+  });
+ }
+
+ $("gameInfo").textContent=
+  "Playing amount: "+PLAY_AMOUNT+" ETB · Players: "+players.length+" / "+MAX_PLAYERS;
+
+ const root=$("players");
+ root.replaceChildren();
+
+ players.forEach(p=>{
+  const box=document.createElement("div");
+  box.className="player";
+
+  const h=document.createElement("h3");
+  h.textContent=p.name+(p.uid===user.uid?" (YOU)":"");
+  box.appendChild(h);
+
+  const cardId=document.createElement("p");
+  cardId.className="small";
+  cardId.textContent="CARD "+p.cardId;
+  box.appendChild(cardId);
+
+  const grid=document.createElement("div");
+  grid.className="grid";
+
+  ["B","I","N","G","O"].forEach(letter=>{
+   const el=document.createElement("div");
+   el.className="cell head";
+   el.textContent=letter;
+   grid.appendChild(el);
+  });
+
+  (p.card||[]).forEach(value=>{
+   const el=document.createElement("div");
+   el.className="cell";
+   el.textContent=value;
+   if(value==="FREE"){
+    el.classList.add("free","marked");
+   }else if(calls.includes(Number(value))){
+    el.classList.add("marked");
+   }
+   grid.appendChild(el);
+  });
+
+  box.appendChild(grid);
+  root.appendChild(box);
+ });
+
+ if(roomData.gameWon){
+  setGameStatus("🎉 "+(roomData.winnerName||"A player")+" WON! Game stopped.");
+ }else if(roomData.gameStarted){
+  setGameStatus("Game running. Numbers are called automatically.");
+ }else{
+  setGameStatus("Waiting for the game to start.");
+ }
 }
 
-function setStatus(s){
-  if($("status"))$("status").textContent=s;
-  if($("entryStatus"))$("entryStatus").textContent=s;
+async function getRoomPlayers(id){
+ const snap=await getDocs(collection(db,"rooms",id,"players"));
+ return snap.docs.map(d=>d.data());
 }
 
-function friendlyError(e){
-  if(e?.code==="permission-denied")return "Firebase rules blocked this action. Check your Firestore security rules.";
-  if(e?.code==="auth/operation-not-allowed")return "Enable Anonymous sign-in in Firebase Authentication.";
-  if(e?.code==="unavailable")return "Firebase unavailable. Check your internet connection.";
-  if(e?.code==="auth/network-request-failed")return "Cannot reach Firebase. Check your internet connection.";
-  if(e?.code==="auth/invalid-api-key")return "Firebase API key is invalid. Check your web app configuration.";
-  if(e?.code==="auth/billing-not-enabled")return "Firebase billing is not enabled for this service.";
-  return e?.message||"Unknown error";
+async function findMatch(){
+ if(!user||busy)return;
+ busy=true;
+ $("findBtn").disabled=true;
+ showOnly("matchPanel");
+ $("matchStatus").textContent="Searching for an available game…";
+ $("countdown").textContent="40";
+
+ try{
+  const name=nameValue();
+  const allRooms=await getDocs(collection(db,"rooms"));
+  let chosen=null;
+
+  for(const roomDoc of allRooms.docs){
+   const data=roomDoc.data();
+   if(data.matchmaking!==true)continue;
+   if(data.gameStarted||data.gameWon)continue;
+   if(!data.matchOpen)continue;
+   if(!data.matchDeadlineMs||data.matchDeadlineMs<=Date.now())continue;
+
+   const currentPlayers=await getRoomPlayers(roomDoc.id);
+   if(currentPlayers.length>=MAX_PLAYERS)continue;
+   if(currentPlayers.some(p=>p.uid===user.uid))continue;
+
+   chosen={id:roomDoc.id,data,players:currentPlayers};
+   break;
+  }
+
+  if(chosen){
+   roomId=chosen.id;
+   roomData=chosen.data;
+   isHost=chosen.data.hostUid===user.uid;
+
+   const player={
+    uid:user.uid,
+    name,
+    cardId:makeCardId(),
+    card:makeCard(),
+    joinedAt:Date.now()
+   };
+
+   await setDoc(playerRef(user.uid),player);
+   myPlayer=player;
+   await enterMatch();
+  }else{
+   await createMatch(name);
+  }
+ }catch(e){
+  showOnly("home");
+  setHomeStatus("Matchmaking failed: "+errorText(e));
+  $("findBtn").disabled=false;
+ }finally{
+  busy=false;
+ }
 }
 
-function showRoom(){
-  $("entryPanel").classList.add("hidden");
-  $("walletPanel").classList.add("hidden");
-  $("roomPanel").classList.remove("hidden");
-  $("roomCodeLabel").textContent=roomId;
-  $("roleLabel").textContent=isHost?"You are the host.":"You joined as a player.";
+async function createMatch(name){
+ roomId=Array.from({length:8},()=>"ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789"[randomInt(0,35)]).join("");
+
+ const now=Date.now();
+ const player={
+  uid:user.uid,
+  name,
+  cardId:makeCardId(),
+  card:makeCard(),
+  joinedAt:now
+ };
+
+ const data={
+  hostUid:user.uid,
+  hostName:name,
+  matchmaking:true,
+  matchOpen:true,
+  matchStartedAt:now,
+  matchDeadlineMs:now+WAIT_SECONDS*1000,
+  maxPlayers:MAX_PLAYERS,
+  playAmountETB:PLAY_AMOUNT,
+  commissionRate:COMMISSION_RATE,
+  gameStarted:false,
+  gameWon:false,
+  calledNumbers:[],
+  winnerUid:null,
+  winnerName:null,
+  createdAt:serverTimestamp()
+ };
+
+ await setDoc(roomRef(),data);
+ await setDoc(playerRef(user.uid),player);
+ myPlayer=player;
+ isHost=true;
+ roomData=data;
+ await enterMatch();
 }
 
-function render(){
-  if(!roomData)return;
-  const calls=roomData.calledNumbers||[];
-  $("currentCall").textContent=calls.length
-    ?letterFor(calls[calls.length-1])+"-"+calls[calls.length-1]:"---";
-  $("history").replaceChildren();
-  if(!calls.length)$("history").textContent="No numbers called yet";
-  else calls.forEach(n=>{
-    const s=document.createElement("span");
-    s.textContent=letterFor(n)+"-"+n;
+async function enterMatch(){
+ showOnly("matchPanel");
+ $("matchStatus").textContent="You are matched. Waiting for the countdown…";
+ listenToRoom();
+ startCountdown();
+}
+
+function startCountdown(){
+ if(countdownTimer)clearInterval(countdownTimer);
+
+ const tick=async()=>{
+  if(!roomData||roomData.gameStarted||roomData.gameWon)return;
+  const remaining=Math.max(0,Math.ceil((roomData.matchDeadlineMs-Date.now())/1000));
+  $("countdown").textContent=remaining;
+  $("playerCount").textContent="Players: "+players.length+" / "+MAX_PLAYERS;
+
+  if(remaining<=0&&isHost){
+   clearInterval(countdownTimer);
+   countdownTimer=null;
+   await startGame();
+  }else if(remaining<=0){
+   $("matchStatus").textContent="Starting game. Waiting for host…";
+  }
+ };
+
+ tick();
+ countdownTimer=setInterval(tick,1000);
+}
+
+function listenToRoom(){
+ if(roomUnsub)roomUnsub();
+ if(playersUnsub)playersUnsub();
+
+ roomUnsub=onSnapshot(roomRef(),snap=>{
+  if(!snap.exists()){
+   setGameStatus("This game room is no longer available.");
+   return;
+  }
+  roomData=snap.data();
+  isHost=roomData.hostUid===user.uid;
+
+  if(roomData.gameStarted||roomData.gameWon){
+   if(countdownTimer){clearInterval(countdownTimer);countdownTimer=null;}
+   showOnly("gamePanel");
+   renderGame();
+   syncCaller();
+   checkWinner();
+  }else{
+   $("playerCount").textContent="Players: "+players.length+" / "+MAX_PLAYERS;
+   if(roomData.matchOpen){
+    $("matchStatus").textContent="Waiting for players…";
+   }
+  }
+ },e=>setGameStatus("Room error: "+errorText(e)));
+
+ playersUnsub=onSnapshot(playersRef(),snap=>{
+  players=snap.docs.map(d=>d.data()).sort((a,b)=>(a.joinedAt||0)-(b.joinedAt||0));
+  $("playerCount").textContent="Players: "+players.length+" / "+MAX_PLAYERS;
+  if(roomData?.gameStarted||roomData?.gameWon)renderGame();
+ },e=>setGameStatus("Player error: "+errorText(e)));
+}
+
+async function startGame(){
+ if(!isHost||!roomId||!roomData||roomData.gameStarted)return;
+
+ try{
+  const current=await getRoomPlayers(roomId);
+  if(current.length<2){
+   setGameStatus("Waiting for at least 2 players. Matchmaking will remain open.");
+   return;
+  }
+
+  await updateDoc(roomRef(),{
+   matchOpen:false,
+   gameStarted:true,
+   gameWon:false,
+   calledNumbers:[],
+   winnerUid:null,
+   winnerName:null,
+   gameStartedAt:Date.now()
+  });
+ }catch(e){
+  setGameStatus("Could not start game: "+errorText(e));
+ }
+}
+
+function syncCaller(){
+ const active=!!roomData?.gameStarted&&!roomData?.gameWon;
+ if(!active||!isHost){
+  if(callTimer){clearInterval(callTimer);callTimer=null;}
+  return;
+ }
+ if(callTimer)return;
+
+ callTimer=setInterval(async()=>{
+  if(!roomData?.gameStarted||roomData?.gameWon||!isHost){
+   clearInterval(callTimer);
+   callTimer=null;
+   return;
+  }
+  await callNextNumber();
+ },CALL_SECONDS*1000);
+}
+
+async function callNextNumber(){
+ if(!isHost||!roomData?.gameStarted||roomData?.gameWon)return;
+
+ try{
+  let called=null;
+  await runTransaction(db,async tx=>{
+   const snap=await tx.get(roomRef());
+   if(!snap.exists())throw new Error("Game room not found.");
+   const data=snap.data();
+   if(data.hostUid!==user.uid||!data.gameStarted||data.gameWon)return;
+
+   const old=data.calledNumbers||[];
+   if(old.length>=500){
+    tx.update(roomRef(),{gameStarted:false,matchOpen:false});
+    return;
+   }
+
+   let n;
+   do{n=randomInt(1,500)}while(old.includes(n));
+   called=n;
+   tx.update(roomRef(),{calledNumbers:[...old,n]});
+  });
+
+  if(called!==null&&"speechSynthesis"in window){
+   speechSynthesis.cancel();
+   const speech=new SpeechSynthesisUtterance(String(called));
+   speech.rate=.9;
+   speechSynthesis.speak(speech);
+  }
+ }catch(e){
+  setGameStatus("Number call failed: "+errorText(e));
+ }
+}
+
+let checkingWinner=false;
+async function checkWinner(){
+ if(!isHost||!roomData?.gameStarted||roomData?.gameWon||checkingWinner)return;
+
+ const calls=roomData.calledNumbers||[];
+ const winner=players.find(p=>cardHasTwoRows(p.card,calls));
+ if(!winner)return;
+
+ checkingWinner=true;
+ try{
+  await runTransaction(db,async tx=>{
+   const snap=await tx.get(roomRef());
+   if(!snap.exists())return;
+   const latest=snap.data();
+   if(latest.hostUid!==user.uid||!latest.gameStarted||latest.gameWon)return;
+
+   const latestCalls=latest.calledNumbers||[];
+   if(!cardHasTwoRows(winner.card,latestCalls))return;
+
+   tx.update(roomRef(),{
+    gameStarted:false,
+    gameWon:true,
+    matchOpen:false,
+    winnerUid:winner.uid,
+    winnerName:winner.name,
+    winningCardId:winner.cardId,
+    endedAt:serverTimestamp()
+   });
+  });
+ }catch(e){
+  setGameStatus("Winner check failed: "+errorText(e));
+ }finally{
+  checkingWinner=false;
+ }
+}
+
+async function leaveGame(){
+ if(!confirm("Leave this game?"))return;
+ leaving=true;
+ if(countdownTimer)clearInterval(countdownTimer);
+ if(callTimer)clearInterval(callTimer);
+ if(roomUnsub)roomUnsub();
+ if(playersUnsub)playersUnsub();
+
+ countdownTimer=null;
+ callTimer=null;
+ roomUnsub=null;
+ playersUnsub=null;
+
+ roomId=null;
+ roomData=null;
+ players=[];
+ myPlayer=null;
+ isHost=false;
+ leaving=false;
+
+ showOnly("home");
+ $("findBtn").disabled=false;
+ setHomeStatus("You left the game.");
+}
+
+$("findBtn").addEventListener("click",findMatch);
+$("cancelBtn").addEventListener("click",leaveGame);
+$("leaveBtn").addEventListener("click",leaveGame);
+
+onAuthStateChanged(auth,async u=>{
+ if(u){
+  user=u;
+  setHomeStatus("Connected. Enter your name and find a game.");
+ }else{
+  try{
+   await signInAnonymously(auth);
+  }catch(e){
+   setHomeStatus("Sign-in failed: "+errorText(e));
+  }
+ }
+});
+</script>
+</body>
+  </html>(n)+"-"+n;
     $("history").appendChild(s);
   });
 
