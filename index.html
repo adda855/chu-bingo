@@ -16,7 +16,14 @@
     <div class="row"><button id="walletFromEntry" class="secondary wallet-nav">💳 Wallet</button></div>
     <h2>Join or create a game</h2>
     <p class="small">Create a room as host, then share the room code with your players. Everyone needs an internet connection and this page open.</p>
-    <div class="row"><input id="playerName" maxlength="30" placeholder="Your player name"><button id="createBtn">Create Room</button></div>
+    <div class="row">
+  <input id="playerName" maxlength="30" placeholder="Your player name">
+  <button id="createBtn">Create Room</button>
+</div>
+<div class="row">
+  <input id="luckyNumbers" placeholder="Lucky numbers, e.g. 12,45,108">
+</div>
+<p class="small">Each selected number costs 20 ETB. Choose numbers from 1 to 500. Your wallet must have enough balance.</p>
     <div class="match-box"><h3>⚡ Automatic Matchmaking</h3><p class="small">Find players automatically. The system waits 40 seconds, then groups waiting players into a room (maximum 500 players).</p><button id="findMatchBtn">Find Match</button> <button id="cancelMatchBtn" class="secondary" disabled>Cancel Search</button><div id="matchStatus" class="status">Not searching</div><div id="matchCountdown" class="match-time">40</div></div>
     <div class="row" style="margin-top:10px"><input id="roomInput" maxlength="6" placeholder="6-character room code" autocapitalize="characters"><button id="joinBtn" class="secondary">Join Room</button></div>
     <div id="entryStatus" class="status" role="status" aria-live="polite">Connecting to Firebase…</div>
