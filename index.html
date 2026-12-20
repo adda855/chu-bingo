@@ -1,3 +1,4 @@
+
 <!doctype html>
 <html lang="en">
 <head>
@@ -26,9 +27,11 @@ button:disabled{opacity:.45}
 .number.selected{background:#19c96b;color:white;outline:2px solid #fff}
 .number:disabled{opacity:.35}
 .players{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:12px}
-.player{background:#202968;padding:12px;border-radius:12px}
-.card-grid{display:grid;grid-template-columns:repeat(5,1fr);gap:4px}
-.cell{background:white;color:#111;aspect-ratio:1;display:flex;align-items:center;justify-content:center;border-radius:5px;font-weight:bold}
+.player{background:#202968;padding:12px;border-radius:12px;min-width:0}
+.bingo-card{background:#151e52;border:1px solid #6373c2;border-radius:10px;padding:9px;margin-top:12px}
+.bingo-card h4{margin:4px 0 9px;color:#ffd32a}
+.card-grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px}
+.cell{background:white;color:#111;aspect-ratio:1;min-width:0;display:flex;align-items:center;justify-content:center;border-radius:5px;font-weight:bold;font-size:clamp(12px,3vw,17px)}
 .head{background:#ffd32a}
 .marked{background:#20d46b;color:white}
 .free{background:#ff8c00;color:white}
@@ -495,8 +498,9 @@ async function completeMatchJoin(code){
    "You are the game host. The game starts automatically.":
    "You joined the multiplayer game. Waiting for automatic start.";
 
+  const paid=Number(result.paidAmount??result.paid??selectedNumbers.length*PRICE);
   $("matchStatus").textContent=
-   "Match found! Entry confirmed: "+result.paid+" ETB.";
+   "Match found! Entry confirmed: "+paid+" ETB.";
 
   listenRoom();
 
@@ -521,11 +525,18 @@ async function completeMatchJoin(code){
  }
 }
 
-/* BINGO GAME */
+/* BINGO CARD HELPERS */
 
 function cardValue(card,c,r){
  const letters=["B","I","N","G","O"];
  return card?.cols?.[letters[c]]?.[r];
+}
+
+function getPlayerCards(player){
+ if(Array.isArray(player.cards)&&player.cards.length){
+  return player.cards;
+ }
+ return player.card?[player.card]:[];
 }
 
 function hasWin(card,calls){
@@ -547,6 +558,51 @@ function hasWin(card,calls){
 
  return false;
 }
+
+/* RENDER ONE BINGO CARD */
+
+function renderBingoCard(card,calls,index,luckyNumber){
+ const wrapper=document.createElement("div");
+ wrapper.className="bingo-card";
+
+ const title=document.createElement("h4");
+ title.textContent="Bingo Card "+(index+1)+
+  (luckyNumber!==undefined?" — Lucky Number "+luckyNumber:"");
+ wrapper.appendChild(title);
+
+ const grid=document.createElement("div");
+ grid.className="card-grid";
+
+ ["B","I","N","G","O"].forEach(letter=>{
+  const cell=document.createElement("div");
+  cell.className="cell head";
+  cell.textContent=letter;
+  grid.appendChild(cell);
+ });
+
+ for(let r=0;r<5;r++){
+  for(let c=0;c<5;c++){
+   const cell=document.createElement("div");
+   cell.className="cell";
+
+   const value=(r===2&&c===2)?"FREE":cardValue(card,c,r);
+   cell.textContent=value??"";
+
+   if(value==="FREE"){
+    cell.classList.add("free");
+   }else if(value!==undefined&&calls.includes(Number(value))){
+    cell.classList.add("marked");
+   }
+
+   grid.appendChild(cell);
+  }
+ }
+
+ wrapper.appendChild(grid);
+ return wrapper;
+}
+
+/* DISPLAY GAME AND ALL PLAYER CARDS */
 
 function render(){
  if(!roomData)return;
@@ -579,39 +635,32 @@ function render(){
   box.className="player";
 
   const heading=document.createElement("h3");
-  heading.textContent=p.name+(p.uid===user.uid?" (You)":"");
+  heading.textContent=(p.name||"Player")+
+   (p.uid===user.uid?" (You)":"");
   box.appendChild(heading);
+
+  const lucky=p.luckyNumbers||[];
 
   const paid=document.createElement("div");
   paid.className="small";
-  paid.textContent="Selected numbers: "+(p.luckyNumbers||[]).join(", ");
+  paid.textContent="Selected lucky numbers: "+lucky.join(", ");
   box.appendChild(paid);
 
-  const grid=document.createElement("div");
-  grid.className="card-grid";
+  const cards=getPlayerCards(p);
 
-  ["B","I","N","G","O"].forEach(letter=>{
-   const cell=document.createElement("div");
-   cell.className="cell head";
-   cell.textContent=letter;
-   grid.appendChild(cell);
+  const count=document.createElement("div");
+  count.className="small";
+  count.textContent="Total Bingo cards: "+cards.length;
+  box.appendChild(count);
+
+  cards.forEach((card,index)=>{
+   const luckyNumber=lucky[index];
+   const cardElement=renderBingoCard(
+    card,calls,index,luckyNumber
+   );
+   box.appendChild(cardElement);
   });
 
-  for(let r=0;r<5;r++){
-   for(let c=0;c<5;c++){
-    const cell=document.createElement("div");
-    cell.className="cell";
-    const value=r===2&&c===2?"FREE":cardValue(p.card,c,r);
-    cell.textContent=value??"";
-
-    if(value==="FREE")cell.classList.add("free");
-    else if(calls.includes(Number(value)))cell.classList.add("marked");
-
-    grid.appendChild(cell);
-   }
-  }
-
-  box.appendChild(grid);
   root.appendChild(box);
  });
 
@@ -652,11 +701,17 @@ async function checkAutoStart(){
  }
 }
 
+/* CHECK EVERY CARD FOR A WIN */
+
 async function checkWinner(){
  if(!isHost||settleBusy||!roomData?.gameStarted||roomData?.gameWon)return;
 
  const calls=roomData.calledNumbers||[];
- const winner=playerDocs.find(p=>hasWin(p.card,calls));
+
+ const winner=playerDocs.find(player=>{
+  const cards=getPlayerCards(player);
+  return cards.some(card=>hasWin(card,calls));
+ });
 
  if(!winner)return;
 
@@ -741,6 +796,8 @@ function syncAutoCall(){
 
 $("callBtn").addEventListener("click",callNumber);
 
+/* LEAVE GAME AND REFUND BEFORE START */
+
 async function leaveGame(){
  if(!roomId)return;
 
@@ -766,18 +823,24 @@ async function leaveGame(){
  playerDocs=[];
  isHost=false;
  autoStartDone=false;
+ assignedRoomBusy=false;
 
  $("status").textContent="You left the game. Your eligible entry was refunded.";
+ $("matchStatus").textContent="You left the game. Choose numbers to play again.";
 }
 
 function cleanup(){
  if(roomUnsub)roomUnsub();
  if(playerUnsub)playerUnsub();
  if(autoCallTimer)clearInterval(autoCallTimer);
+ if(matchUnsub)matchUnsub();
+ if(matchTimer)clearInterval(matchTimer);
 
  roomUnsub=null;
  playerUnsub=null;
  autoCallTimer=null;
+ matchUnsub=null;
+ matchTimer=null;
 }
 
 $("leaveBtn").addEventListener("click",leaveGame);
