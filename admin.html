@@ -3,336 +3,157 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>CHU Bingo — Admin Panel</title>
+<title>CHU Bingo Admin</title>
 <style>
-*{box-sizing:border-box}
-body{margin:0;background:#f3f5f8;color:#17202a;font:16px Arial,sans-serif}
+*{box-sizing:border-box}body{font:16px Arial,sans-serif;margin:0;background:#f3f5f8;color:#17202a}
 main{max-width:900px;margin:24px auto;padding:16px}
 section,.item{background:#fff;border:1px solid #dce1e8;border-radius:10px;padding:16px;margin:14px 0}
-h1{font-size:24px}
-h2{font-size:19px;margin-top:0}
+h1{font-size:24px}h2{font-size:19px;margin-top:0}
 input,button{font:inherit;padding:11px;border:1px solid #b9c2ce;border-radius:7px;margin:5px 3px}
-input{width:min(100%,420px)}
-button{background:#173b67;color:#fff;border:0;cursor:pointer}
-button:disabled{opacity:.55;cursor:wait}
-button.red{background:#a52a2a}
-button.green{background:#27734a}
-.small{color:#5b6570;font-size:13px;overflow-wrap:anywhere}
+input{width:min(100%,420px)}button{background:#173b67;color:#fff;border:0;cursor:pointer}
+button.red{background:#a52a2a}button.green{background:#27734a}
+.small{color:#5b6570;font-size:13px;overflow-wrap:anywhere}.status{font-weight:bold}
 #message{font-weight:bold;margin:12px 4px;overflow-wrap:anywhere}
-.stat{font-size:26px;font-weight:bold}
-.row{display:flex;gap:12px;flex-wrap:wrap}
-.row section{flex:1;min-width:220px}
-.item h3{margin:0 0 8px}
-.item p{overflow-wrap:anywhere}
-.error{color:#a52a2a}
-.ok{color:#27734a}
+.stat{font-size:26px;font-weight:bold}.row{display:flex;gap:12px;flex-wrap:wrap}.row section{flex:1;min-width:220px}
 </style>
 </head>
 <body>
 <main>
-
 <h1>CHU Bingo — Admin Panel</h1>
-
 <section>
 <h2>Admin login</h2>
-<p class="small">
-Enter your Cloudflare secret CHU_ADMIN_TOKEN.
-It is used only in this open page and is not saved.
-</p>
-<input id="token" type="password" autocomplete="off"
-placeholder="CHU_ADMIN_TOKEN">
-<button id="loadButton" type="button" onclick="loadAll()">
-Load admin data
-</button>
+<p class="small">Enter the value of your Cloudflare secret CHU_ADMIN_TOKEN. It is kept only in this page while it remains open.</p>
+<input id="token" type="password" autocomplete="off" placeholder="CHU_ADMIN_TOKEN">
+<button onclick="loadAll()">Load admin data</button>
 <div id="message">Enter your admin token, then load data.</div>
 </section>
-
 <div class="row">
-<section>
-<h2>Business commission (15%)</h2>
-<div class="stat" id="commission">— ETB</div>
-<p class="small">Commission balance from settled games.</p>
-</section>
-
-<section>
-<h2>Settled games</h2>
-<div class="stat" id="games">—</div>
-<p class="small">Count recorded in the business account.</p>
-</section>
+<section><h2>Business commission (15%)</h2><div class="stat" id="commission">— ETB</div><p class="small" id="commissionInfo">Commission balance from settled games.</p></section>
+<section><h2>Settled games</h2><div class="stat" id="games">—</div><p class="small">Count recorded in the business account.</p></section>
 </div>
-
 <section>
 <h2>Withdrawal requests</h2>
-<p class="small">
-Approve a request first. Send the Telebirr payment manually.
-Only after sending it, press Mark paid.
-Rejecting refunds the reserved amount to the player's wallet.
-</p>
+<p class="small">Approve a request first. Send the Telebirr payment manually. Only after sending it, press “Mark paid”. Rejecting refunds the reserved amount to the player's wallet.</p>
 <div id="withdrawals">No data loaded.</div>
 </section>
-
+<section>
+<h2>Withdraw business commission to Telebirr</h2>
+<p class="small">This is separate from player withdrawals. Enter your own Telebirr number and the amount. The amount is reserved from the available commission balance when the request is created.</p>
+<div><input id="commissionPhone" inputmode="numeric" maxlength="10" placeholder="Your Telebirr number (09XXXXXXXX)"></div>
+<div><input id="commissionAmount" type="number" min="1" step="0.01" placeholder="Amount in ETB"></div>
+<button class="green" onclick="requestCommissionWithdrawal()">Request commission withdrawal</button>
+<div id="commissionRequests" class="small">No commission withdrawal requests loaded.</div>
+</section>
 <section>
 <h2>Commission ledger</h2>
 <div id="ledger" class="small">No data loaded.</div>
 </section>
-
 </main>
-
 <script>
-'use strict';
-
 const WORKER='https://chu-bingo-bot.bobitesfaye600.workers.dev';
-
 const el=id=>document.getElementById(id);
-
-function showMessage(message,type=''){
- el('message').textContent=message;
- el('message').className=type;
-}
-
-function money(v){
- return (Number(v)||0).toFixed(2)+' ETB';
-}
-
 async function api(path,method='GET',data){
-
  const token=el('token').value.trim();
-
- if(!token){
-  throw new Error('Please enter your CHU_ADMIN_TOKEN.');
- }
-
- const headers={
-  'Authorization':'Bearer '+token
- };
-
- const options={
-  method,
-  headers,
-  mode:'cors',
-  credentials:'omit',
-  cache:'no-store'
- };
-
- if(data!==undefined){
-  headers['Content-Type']='application/json';
-  options.body=JSON.stringify(data);
- }
-
- let response;
-
- try{
-  response=await fetch(WORKER+path,options);
- }catch(e){
-  throw new Error(
-   'Browser could not connect to the Worker API (CORS/network). '+
-   'Check that the Worker is deployed with OPTIONS support and allows '+
-   'https://adda855.github.io. Details: '+(e.message||'Network error')
-  );
- }
-
- const raw=await response.text();
- let result={};
-
- try{
-  result=raw?JSON.parse(raw):{};
- }catch{
-  throw new Error('Worker returned non-JSON data (HTTP '+response.status+').');
- }
-
- if(!response.ok){
-  throw new Error(result.error||('Worker request failed: HTTP '+response.status));
- }
-
+ if(!token) throw new Error('Enter your CHU_ADMIN_TOKEN.');
+ const options={method,headers:{'Authorization':'Bearer '+token,'Content-Type':'application/json'}};
+ if(data) options.body=JSON.stringify(data);
+ const response=await fetch(WORKER+path,options);
+ let result={};try{result=await response.json()}catch{}
+ if(!response.ok) throw new Error(result.error||('Request failed: HTTP '+response.status));
  return result;
 }
-
+function money(v){return (Number(v)||0).toFixed(2)+' ETB'}
 async function loadAll(){
-
- const button=el('loadButton');
-
- button.disabled=true;
- showMessage('Connecting to CHU Bingo Worker…');
-
+ el('message').textContent='Loading…';
  try{
-
-  const [withdrawals,commission]=await Promise.all([
-   api('/admin/withdrawals'),
-   api('/admin/commission')
-  ]);
-
-  renderWithdrawals(withdrawals.requests||[]);
-  renderCommission(commission);
-
-  showMessage('Admin data loaded successfully.','ok');
-
- }catch(e){
-
-  showMessage(e.message,'error');
-
- }finally{
-
-  button.disabled=false;
-
+  await Promise.all([loadWithdrawals(),loadCommission()]);
+  el('message').textContent='Admin data loaded.';
+ }catch(e){el('message').textContent=e.message}
+}
+async function loadWithdrawals(){
+ const result=await api('/admin/withdrawals');
+ const list=Array.isArray(result.requests)?result.requests:[];
+ el('withdrawals').innerHTML='';
+ if(!list.length){el('withdrawals').textContent='No withdrawal records returned by the Worker.';return}
+ list.sort((a,b)=>String(b.createdAt||'').localeCompare(String(a.createdAt||'')));
+ for(const x of list){
+  const card=document.createElement('div');card.className='item';
+  const title=document.createElement('h3');title.textContent=money(x.amount)+' — '+(x.status||'unknown');
+  const details=document.createElement('p');details.textContent='Telebirr: '+(x.phone||'not provided')+' | Player UID: '+(x.userId||'');
+  const date=document.createElement('p');date.className='small';date.textContent='Request ID: '+(x.id||'')+' | '+(x.createdAt||'');
+  card.append(title,details,date);
+  const add=(label,action,cls)=>{const b=document.createElement('button');b.textContent=label;b.className=cls||'';b.onclick=()=>changeWithdrawal(x.id,action);card.append(b)};
+  if(x.status==='requested') {add('Approve','approve');add('Reject + refund','reject','red')}
+  else if(x.status==='approved') add('Mark paid after manual transfer','paid','green');
+  el('withdrawals').append(card);
  }
 }
-
-function renderWithdrawals(list){
-
- const root=el('withdrawals');
-
- root.replaceChildren();
-
- if(!Array.isArray(list)||!list.length){
-  root.textContent='No pending withdrawal requests were returned by the Worker.';
-  return;
- }
-
- list.sort((a,b)=>
-  String(b.createdAt||'').localeCompare(String(a.createdAt||''))
- );
-
- for(const item of list){
-
-  const card=document.createElement('div');
-  card.className='item';
-
-  const title=document.createElement('h3');
-  title.textContent=money(item.amount)+' — '+(item.status||'unknown');
-
-  const details=document.createElement('p');
-  details.textContent=
-   'Telebirr: '+(item.phone||'not provided')+
-   ' | Player UID: '+(item.userId||'');
-
-  const meta=document.createElement('p');
-  meta.className='small';
-  meta.textContent=
-   'Request ID: '+(item.id||'')+
-   ' | '+(item.createdAt||'');
-
-  card.append(title,details,meta);
-
-  const addButton=(label,action,cls)=>{
-
-   const b=document.createElement('button');
-
-   b.type='button';
-   b.textContent=label;
-   b.className=cls||'';
-
-   b.onclick=()=>changeWithdrawal(item.id,action);
-
-   card.append(b);
-  };
-
-  const status=String(item.status||'').toLowerCase();
-
-  if(status==='requested'){
-
-   addButton('Approve','approve','green');
-   addButton('Reject + refund','reject','red');
-
-  }else if(
-   status==='approved'||
-   status==='approved_pending_payout'
-  ){
-
-   addButton(
-    'Mark paid after manual transfer',
-    'paid',
-    'green'
-   );
-
-  }
-
-  root.append(card);
- }
-}
-
 async function changeWithdrawal(id,action){
-
- if(!id){
-  showMessage('This withdrawal has no ID. No action was sent.','error');
-  return;
- }
-
- if(
-  action==='paid'&&
-  !confirm('Have you already sent the Telebirr money manually to the player?')
- ){
-  return;
- }
-
- if(
-  action==='reject'&&
-  !confirm('Reject this request and refund the reserved amount to the player?')
- ){
-  return;
- }
-
+ if(!id){el('message').textContent='This record has no ID; no action was sent.';return}
+ if(action==='paid'&&!confirm('Have you already sent the money manually to the player?'))return;
+ if(action==='reject'&&!confirm('Reject this request and refund the reserved amount to the player?'))return;
  try{
-
-  showMessage('Updating withdrawal…');
-
-  const result=await api(
-   '/admin/withdrawal',
-   'POST',
-   {
-    withdrawalId:id,
-    action
-   }
-  );
-
-  showMessage(
-   'Withdrawal updated: '+(result.status||result.message||'success'),
-   'ok'
-  );
-
-  const refreshed=await api('/admin/withdrawals');
-
-  renderWithdrawals(refreshed.requests||[]);
-
- }catch(e){
-
-  showMessage(e.message,'error');
-
- }
+  const result=await api('/admin/withdrawal','POST',{withdrawalId:id,action});
+  el('message').textContent='Withdrawal updated: '+(result.status||'success');
+  await loadWithdrawals();
+ }catch(e){el('message').textContent=e.message}
 }
 
-function renderCommission(result){
+async function requestCommissionWithdrawal(){
+ const phone=el('commissionPhone').value.trim();
+ const amount=Number(el('commissionAmount').value);
+ if(!phone||!Number.isFinite(amount)||amount<=0){el('message').textContent='Enter your Telebirr number and a valid amount.';return}
+ if(!confirm('Create a commission withdrawal request for '+money(amount)+' to Telebirr '+phone+'?'))return;
+ try{
+  const result=await api('/admin/commission/withdrawal','POST',{action:'request',phone,amount});
+  el('message').textContent='Commission withdrawal request created: '+money(result.amount)+'. Remaining: '+money(result.remainingBalance);
+  el('commissionAmount').value='';
+  await loadCommission();
+ }catch(e){el('message').textContent=e.message}
+}
+function renderCommissionRequests(list){
+ const box=el('commissionRequests');box.innerHTML='';
+ if(!list.length){box.textContent='No commission withdrawal requests yet.';return}
+ list.sort((a,b)=>String(b.createdAt||'').localeCompare(String(a.createdAt||'')));
+ for(const x of list){
+  const card=document.createElement('div');card.className='item';
+  const title=document.createElement('strong');title.textContent=money(x.amount)+' — '+(x.status||'unknown');
+  const detail=document.createElement('p');detail.textContent='Telebirr: '+(x.phone||'')+' | '+(x.createdAt||'');
+  card.append(title,detail);
+  if(x.status==='requested'||x.status==='approved'){
+   const paid=document.createElement('button');paid.className='green';paid.textContent='Mark paid after Telebirr transfer';
+   paid.onclick=()=>processCommissionWithdrawal(x.id,'paid');card.append(paid);
+   const reject=document.createElement('button');reject.className='red';reject.textContent='Cancel request';
+   reject.onclick=()=>processCommissionWithdrawal(x.id,'reject');card.append(reject);
+  }
+  box.append(card);
+ }
+}
+async function processCommissionWithdrawal(id,action){
+ if(action==='paid'&&!confirm('Have you already sent this amount to the Telebirr number shown?'))return;
+ if(action==='reject'&&!confirm('Cancel this request and return the amount to available commission?'))return;
+ try{
+  const result=await api('/admin/commission/withdrawal','POST',{action,withdrawalId:id,confirmPaid:action==='paid'});
+  el('message').textContent='Commission withdrawal updated: '+result.status;
+  await loadCommission();
+ }catch(e){el('message').textContent=e.message}
+}
 
- const account=result.account||{};
-
- el('commission').textContent=money(account.balance);
-
- el('games').textContent=String(account.settledGames||0);
-
+async function loadCommission(){
+ const result=await api('/admin/commission');
+ const a=result.account||{};
+ el('commission').textContent=money(a.balance);
+ el('games').textContent=String(a.settledGames||0);
+ renderCommissionRequests(Array.isArray(result.requests)?result.requests:[]);
  const ledger=Array.isArray(result.ledger)?result.ledger:[];
-
- const root=el('ledger');
-
- root.replaceChildren();
-
- if(!ledger.length){
-  root.textContent='No commission ledger entries yet.';
-  return;
- }
-
+ el('ledger').innerHTML='';
+ if(!ledger.length){el('ledger').textContent='No commission ledger entries yet.';return}
  for(const item of ledger){
-
   const line=document.createElement('p');
-
-  line.textContent=
-   money(item.amount)+' | '+
-   (item.roomId||item.gameId||'Game')+' | '+
-   (item.createdAt||'');
-
-  root.append(line);
-
+  line.textContent=money(item.amount)+' | '+(item.roomId||item.gameId||'Game')+' | '+(item.createdAt||'');
+  el('ledger').append(line);
  }
 }
-
 </script>
 </body>
 </html>
