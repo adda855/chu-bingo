@@ -152,71 +152,30 @@ function maybeAutoSearch(){
 }
 $("playerName").addEventListener("input",()=>{if(!matchTimer&&!searchStartedAt)maybeAutoSearch()});
 
-async function clearMyAssignment(expectedRoomId){
- await runTransaction(db,async tx=>{
-  const snap=await tx.get(lobbyRef());if(!snap.exists())return;
-  const data=snap.data(),assignments={...(data.assignments||{})};
-  if(assignments[user.uid]===expectedRoomId)delete assignments[user.uid];
-  tx.set(lobbyRef(),{assignments,updatedAt:Date.now()},{merge:true});
- });
-}
-async function openAlreadyJoinedRoom(code,playerData){
- roomId=code;
- selectedNumbers=Array.isArray(playerData.luckyNumbers)?playerData.luckyNumbers:[...selectedNumbers];
- updateSelection();
- const roomSnap=await getDoc(roomRef());
- if(!roomSnap.exists()){roomId=null;return false}
- roomData=roomSnap.data();isHost=roomData.hostUid===user.uid;
- $("entryPanel").classList.add("hidden");$("roomPanel").classList.remove("hidden");
- $("roleLabel").textContent=isHost?"You are the host. Waiting for every matched player to join.":"You joined the match. Waiting for all matched players.";
- $("status").textContent=roomData.gameStarted?"Reconnected to your existing game.":"Reconnected to your assigned game. No second entry request was made.";
- listenRoom();
- await clearMyAssignment(code);
- return true;
-}
 async function findMatch(){
  if(!user||matchTimer||searchStartedAt||roomId)return;
  if(!$("playerName").value.trim()){$("matchStatus").textContent="Enter your player name first.";return}
  if(!selectedNumbers.length){$("matchStatus").textContent="Please select at least one lucky number.";return}
  searchStartedAt=Date.now();const chosen=[...selectedNumbers];
- $("matchStatus").textContent="Checking your previous game assignment...";$("matchCountdown").textContent="40";setSearchControls(true);
+ $("matchStatus").textContent="Joining automatic matchmaking...";$("matchCountdown").textContent="40";setSearchControls(true);
  try{
-  let existingAssignment=null;
   await runTransaction(db,async tx=>{
    const snap=await tx.get(lobbyRef()),data=snap.exists()?snap.data():{queue:[],assignments:{}};
    const assignments=data.assignments||{};
-   if(assignments[user.uid]){existingAssignment=assignments[user.uid];return}
+   if(assignments[user.uid])throw new Error("You already have an assigned game.");
    const queue=(data.queue||[]).filter(x=>Date.now()-Number(x.joinedAt||0)<600000);
    if(queue.some(x=>x.uid===user.uid))throw new Error("You are already searching for a match.");
    if(queue.length>=MAX_PLAYERS)throw new Error("The matchmaking queue is full.");
    queue.push({uid:user.uid,name:name(),luckyNumbers:chosen,joinedAt:Date.now()});
    tx.set(lobbyRef(),{queue,assignments,updatedAt:Date.now()},{merge:true});
   });
-  if(existingAssignment){
-   const code=typeof existingAssignment==="string"?existingAssignment:existingAssignment.roomId;
-   if(!code)throw new Error("Your previous assignment is incomplete. Please contact CHU Bingo support.");
-   const roomSnap=await getDoc(doc(db,"rooms",code));
-   if(!roomSnap.exists()){
-    await clearMyAssignment(code);
-   }else{
-    const playerSnap=await getDoc(doc(db,"rooms",code,"players",user.uid));
-    if(playerSnap.exists()){
-     const opened=await openAlreadyJoinedRoom(code,playerSnap.data());
-     if(opened)return;
-    }else{
-     stopSearch("Your assigned game was found. Rejoining it...");
-     await completeMatchJoin(code);
-     return;
-    }
-   }
-  }
   $("matchStatus").textContent="Searching for players automatically...";
   matchUnsub=onSnapshot(lobbyRef(),snap=>{
    if(!snap.exists())return;
    const assigned=(snap.data().assignments||{})[user.uid];
-   if(assigned&&!assignedRoomBusy){assignedRoomBusy=true;completeMatchJoin(typeof assigned==="string"?assigned:assigned.roomId).catch(e=>{ $("matchStatus").textContent="Match join failed: "+friendlyError(e);assignedRoomBusy=false; });}
+   if(assigned&&!assignedRoomBusy){assignedRoomBusy=true;completeMatchJoin(assigned).catch(e=>{ $("matchStatus").textContent="Match join failed: "+friendlyError(e);assignedRoomBusy=false; });}
   });
-  $("matchCountdown").textContent="40";
+  let countdown=40;$("matchCountdown").textContent=countdown;
   matchTimer=setInterval(async()=>{
    try{
     const snap=await getDoc(lobbyRef()),data=snap.exists()?snap.data():{},queue=data.queue||[];
