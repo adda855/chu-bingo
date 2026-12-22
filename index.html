@@ -392,41 +392,95 @@ onAuthStateChanged(auth,async u=>{
  else try{await signInAnonymously(auth)}catch(e){$("entryStatus").textContent="Sign-in failed: "+friendlyError(e)}
 });
 createNumberGrid();
-</script>
+</script
 
-<!-- CHU BINGO CUSTOMER SUPPORT -->
+<!-- CHU BINGO MINIMIZED CUSTOMER SUPPORT -->
 <style>
 #chuSupport{
-position:fixed;
-bottom:18px;
-right:15px;
-z-index:99999;
-background:#087b49;
-color:white;
-padding:15px;
-border-radius:14px;
-box-shadow:0 3px 12px #0008;
-font-family:Arial;
-text-align:center;
+ position:fixed;
+ bottom:15px;
+ right:12px;
+ z-index:99999;
+ font-family:Arial,sans-serif;
 }
-#chuSupport a{
-display:block;
-padding:10px;
-margin-top:8px;
-border-radius:8px;
-background:white;
-color:#087b49;
-font-weight:bold;
-text-decoration:none;
+#supportIcon{
+ width:52px;
+ height:52px;
+ border:0;
+ border-radius:50%;
+ background:#087b49;
+ color:white;
+ font-size:25px;
+ box-shadow:0 3px 12px #0008;
+ cursor:pointer;
+}
+#supportPanel{
+ display:none;
+ background:#087b49;
+ color:white;
+ width:270px;
+ max-width:calc(100vw - 30px);
+ padding:14px;
+ border-radius:14px;
+ box-shadow:0 3px 12px #0008;
+ text-align:center;
+}
+#supportPanel a{
+ display:block;
+ padding:12px;
+ margin-top:9px;
+ border-radius:9px;
+ background:white;
+ color:#087b49;
+ font-weight:bold;
+ text-decoration:none;
+}
+#supportClose{
+ float:right;
+ background:transparent;
+ color:white;
+ font-size:22px;
+ padding:0 5px;
+ margin:0;
 }
 </style>
 
 <div id="chuSupport">
-<strong>🎧 CUSTOMER SUPPORT</strong>
-<div>Need help? Contact us!</div>
-<a href="tel:+251900676466">📞 Call Support</a>
-<a href="https://wa.me/251900676466"
-target="_blank">💬 WhatsApp Support</a>
+ <button id="supportIcon" aria-label="Open customer support">🎧</button>
+
+ <div id="supportPanel">
+  <button id="supportClose" aria-label="Minimize support">×</button>
+  <strong>🎧 CUSTOMER SUPPORT</strong>
+  <div>Need help? Contact us!</div>
+
+  <a href="tel:+251900676466">📞 Call Support</a>
+
+  <a href="https://wa.me/251900676466"
+     target="_blank" rel="noopener">
+     💬 WhatsApp Support
+  </a>
+ </div>
 </div>
+
+<script>
+(function(){
+ const icon=document.getElementById("supportIcon");
+ const panel=document.getElementById("supportPanel");
+ const close=document.getElementById("supportClose");
+
+ icon.addEventListener("click",function(){
+  panel.style.display="block";
+  icon.style.display="none";
+ });
+
+ close.addEventListener("click",function(){
+  panel.style.display="none";
+  icon.style.display="block";
+ });
+})();
+</script>
+</body>
+</html>
+
 </body>
 </html>
