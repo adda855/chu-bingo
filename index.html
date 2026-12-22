@@ -394,92 +394,83 @@ onAuthStateChanged(auth,async u=>{
 createNumberGrid();
 </script
 
+ 
 <!-- CHU BINGO MINIMIZED CUSTOMER SUPPORT -->
 <style>
 #chuSupport{
- position:fixed;
- bottom:15px;
- right:12px;
- z-index:99999;
- font-family:Arial,sans-serif;
+  position:fixed;
+  right:12px;
+  bottom:15px;
+  z-index:99999;
+  font-family:Arial,sans-serif;
 }
 #supportIcon{
- width:52px;
- height:52px;
- border:0;
- border-radius:50%;
- background:#087b49;
- color:white;
- font-size:25px;
- box-shadow:0 3px 12px #0008;
- cursor:pointer;
+  background:#087d50;
+  color:white;
+  border:0;
+  border-radius:30px;
+  padding:12px 17px;
+  font-size:15px;
+  font-weight:bold;
+  cursor:pointer;
+  box-shadow:0 3px 12px #0006;
 }
 #supportPanel{
- display:none;
- background:#087b49;
- color:white;
- width:270px;
- max-width:calc(100vw - 30px);
- padding:14px;
- border-radius:14px;
- box-shadow:0 3px 12px #0008;
- text-align:center;
+  display:none;
+  background:#087d50;
+  padding:15px;
+  border-radius:18px;
+  width:245px;
+  margin-bottom:8px;
+  box-shadow:0 4px 15px #0007;
+  color:white;
 }
 #supportPanel a{
- display:block;
- padding:12px;
- margin-top:9px;
- border-radius:9px;
- background:white;
- color:#087b49;
- font-weight:bold;
- text-decoration:none;
+  display:block;
+  background:white;
+  color:#087d50;
+  text-decoration:none;
+  padding:13px 8px;
+  border-radius:12px;
+  margin-top:10px;
+  font-weight:bold;
+  text-align:center;
 }
 #supportClose{
- float:right;
- background:transparent;
- color:white;
- font-size:22px;
- padding:0 5px;
- margin:0;
+  float:right;
+  background:transparent;
+  color:white;
+  border:0;
+  font-size:22px;
+  cursor:pointer;
 }
 </style>
 
 <div id="chuSupport">
- <button id="supportIcon" aria-label="Open customer support">🎧</button>
+  <div id="supportPanel">
+    <button id="supportClose" onclick="toggleSupport()">×</button>
+    <strong>🎧 CUSTOMER SUPPORT</strong>
+    <p>Need help? Contact us!</p>
+    <a href="tel:+251900676466">📞 Call Support</a>
+    <a href="https://wa.me/251900676466"
+       target="_blank">💬 WhatsApp Support</a>
+  </div>
 
- <div id="supportPanel">
-  <button id="supportClose" aria-label="Minimize support">×</button>
-  <strong>🎧 CUSTOMER SUPPORT</strong>
-  <div>Need help? Contact us!</div>
-
-  <a href="tel:+251900676466">📞 Call Support</a>
-
-  <a href="https://wa.me/251900676466"
-     target="_blank" rel="noopener">
-     💬 WhatsApp Support
-  </a>
- </div>
+  <button id="supportIcon" onclick="toggleSupport()">
+    🎧 Support
+  </button>
 </div>
 
 <script>
-(function(){
- const icon=document.getElementById("supportIcon");
- const panel=document.getElementById("supportPanel");
- const close=document.getElementById("supportClose");
+function toggleSupport(){
+  const panel=document.getElementById('supportPanel');
+  const button=document.getElementById('supportIcon');
 
- icon.addEventListener("click",function(){
-  panel.style.display="block";
-  icon.style.display="none";
- });
+  const open=panel.style.display==='block';
 
- close.addEventListener("click",function(){
-  panel.style.display="none";
-  icon.style.display="block";
- });
-})();
+  panel.style.display=open?'none':'block';
+  button.style.display=open?'block':'none';
+}
 </script>
-</body>
-</html>
 </body>
 </html>
