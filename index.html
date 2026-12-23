@@ -172,6 +172,9 @@ function maybeAutoSearch(){
 }
 $("playerName").addEventListener("input",()=>{if(!matchTimer&&!searchStartedAt)maybeAutoSearch()});
 
+function assignedRoomCode(value){
+ return typeof value==="string"?value:String(value?.roomId||value?.id||"");
+}
 async function findMatch(){
  if(!user||matchTimer||searchStartedAt||roomId)return;
  if(!$("playerName").value.trim()){$("matchStatus").textContent="Enter your player name first.";return}
@@ -179,52 +182,105 @@ async function findMatch(){
  searchStartedAt=Date.now();const chosen=[...selectedNumbers];
  $("matchStatus").textContent="Checking your previous match...";$("matchCountdown").textContent="40";setSearchControls(true);
  try{
-  // Recover an existing assignment before adding another queue entry.
+  // First recover any assignment already present before starting a new search.
   const previousLobby=await getDoc(lobbyRef());
   const previousAssignment=previousLobby.exists()?(previousLobby.data().assignments||{})[user.uid]:null;
   if(previousAssignment){
-   const previousRoom=await getDoc(doc(db,"rooms",previousAssignment));
-   const previousData=previousRoom.exists()?previousRoom.data():null;
-   const previousPlayer=previousData?await getDoc(doc(db,"rooms",previousAssignment,"players",user.uid)):null;
-   const stillActive=previousData && !previousData.settled && !previousData.gameWon && ["waiting","playing"].includes(String(previousData.status||"waiting"));
-   if(stillActive && (previousPlayer?.exists() || previousData.status==="waiting")){
-    const saved=(previousData.matchedPlayers||[]).find(p=>p.uid===user.uid);
-    if(!selectedNumbers.length && saved?.luckyNumbers?.length){selectedNumbers=[...saved.luckyNumbers];updateSelection();}
-    if(!selectedNumbers.length && !previousPlayer?.exists())throw new Error("Your previous match is still waiting. Please select your lucky numbers again, then retry.");
-    searchStartedAt=0;setSearchControls(false);assignedRoomBusy=true;
-    await completeMatchJoin(previousAssignment);
-    return;
+   const previousCode=assignedRoomCode(previousAssignment);
+   if(previousCode){
+    const previousRoom=await getDoc(doc(db,"rooms",previousCode));
+    const previousData=previousRoom.exists()?previousRoom.data():null;
+    const previousPlayer=previousData?await getDoc(doc(db,"rooms",previousCode,"players",user.uid)):null;
+    const stillActive=previousData&&!previousData.settled&&!previousData.gameWon&&["waiting","playing"].includes(String(previousData.status||"waiting"));
+    if(stillActive&&(previousPlayer?.exists()||previousData.status==="waiting")){
+     const saved=(previousData.matchedPlayers||[]).find(p=>p.uid===user.uid);
+     if(!selectedNumbers.length&&saved?.luckyNumbers?.length){selectedNumbers=[...saved.luckyNumbers];updateSelection();}
+     if(!selectedNumbers.length&&!previousPlayer?.exists())throw new Error("Your previous match is still waiting. Please select your lucky numbers again, then retry.");
+     searchStartedAt=0;setSearchControls(false);assignedRoomBusy=true;
+     if(previousPlayer?.exists())await openAlreadyJoinedRoom(previousCode,previousPlayer.data());
+     else await completeMatchJoin(previousCode);
+     return;
+    }
    }
-   // Only remove the assignment if it is still the same stale room.
+   // Remove only the exact stale assignment observed above; never erase a newer one.
    await runTransaction(db,async tx=>{
     const snap=await tx.get(lobbyRef());if(!snap.exists())return;
     const data=snap.data(),assignments={...(data.assignments||{})};
-    if(assignments[user.uid]===previousAssignment){delete assignments[user.uid];tx.set(lobbyRef(),{assignments,updatedAt:Date.now()},{merge:true});}
+    if(JSON.stringify(assignments[user.uid])===JSON.stringify(previousAssignment)){
+     delete assignments[user.uid];tx.set(lobbyRef(),{assignments,updatedAt:Date.now()},{merge:true});
+    }
    });
   }
-  $("matchStatus").textContent="Joining automatic matchmaking...";
+
+  // Critical race fix: an assignment can arrive between the first read and this
+  // transaction. Capture it and recover it instead of rejecting the player.
+  let assignedDuringJoin=null;
   await runTransaction(db,async tx=>{
+   assignedDuringJoin=null;
    const snap=await tx.get(lobbyRef()),data=snap.exists()?snap.data():{queue:[],assignments:{}};
    const assignments=data.assignments||{};
-   if(assignments[user.uid])throw new Error("A new match was assigned while you were reconnecting. Please try again.");
+   if(assignments[user.uid]){assignedDuringJoin=assignments[user.uid];return;}
    const queue=(data.queue||[]).filter(x=>Date.now()-Number(x.joinedAt||0)<600000);
-   if(queue.some(x=>x.uid===user.uid))throw new Error("You are already searching for a match.");
-   if(queue.length>=MAX_PLAYERS)throw new Error("The matchmaking queue is full.");
-   queue.push({uid:user.uid,name:name(),luckyNumbers:chosen,joinedAt:Date.now()});
+   const alreadyQueued=queue.some(x=>x.uid===user.uid);
+   if(queue.length>=MAX_PLAYERS&&!alreadyQueued)throw new Error("The matchmaking queue is full.");
+   if(!alreadyQueued)queue.push({uid:user.uid,name:name(),luckyNumbers:chosen,joinedAt:Date.now()});
    tx.set(lobbyRef(),{queue,assignments,updatedAt:Date.now()},{merge:true});
   });
+  if(assignedDuringJoin){
+   const assignedCode=assignedRoomCode(assignedDuringJoin);
+   if(!assignedCode)throw new Error("Your match assignment is incomplete. Please contact CHU Bingo support.");
+   const assignedRoom=await getDoc(doc(db,"rooms",assignedCode));
+   if(!assignedRoom.exists()){
+    await runTransaction(db,async tx=>{
+     const snap=await tx.get(lobbyRef());if(!snap.exists())return;
+     const data=snap.data(),assignments={...(data.assignments||{})};
+     if(JSON.stringify(assignments[user.uid])===JSON.stringify(assignedDuringJoin)){
+      delete assignments[user.uid];tx.set(lobbyRef(),{assignments,updatedAt:Date.now()},{merge:true});
+     }
+    });
+   }else{
+    const player=await getDoc(doc(db,"rooms",assignedCode,"players",user.uid));
+    searchStartedAt=0;setSearchControls(false);assignedRoomBusy=true;
+    if(player.exists())await openAlreadyJoinedRoom(assignedCode,player.data());
+    else await completeMatchJoin(assignedCode);
+    return;
+   }
+   // The assignment pointed to a room that no longer exists. Re-enter the queue safely.
+   await runTransaction(db,async tx=>{
+    const snap=await tx.get(lobbyRef()),data=snap.exists()?snap.data():{queue:[],assignments:{}};
+    const assignments=data.assignments||{};
+    if(assignments[user.uid])return;
+    const queue=(data.queue||[]).filter(x=>Date.now()-Number(x.joinedAt||0)<600000);
+    if(!queue.some(x=>x.uid===user.uid))queue.push({uid:user.uid,name:name(),luckyNumbers:chosen,joinedAt:Date.now()});
+    tx.set(lobbyRef(),{queue,assignments,updatedAt:Date.now()},{merge:true});
+   });
+  }
+
   $("matchStatus").textContent="Searching for players automatically...";
   matchUnsub=onSnapshot(lobbyRef(),snap=>{
    if(!snap.exists())return;
    const assigned=(snap.data().assignments||{})[user.uid];
-   if(assigned&&!assignedRoomBusy){assignedRoomBusy=true;completeMatchJoin(assigned).catch(e=>{ $("matchStatus").textContent="Match join failed: "+friendlyError(e);assignedRoomBusy=false; });}
+   const code=assignedRoomCode(assigned);
+   if(code&&!assignedRoomBusy){
+    assignedRoomBusy=true;
+    completeMatchJoin(code).catch(e=>{
+     $("matchStatus").textContent="Match join failed: "+friendlyError(e);
+     assignedRoomBusy=false;
+    });
+   }
   });
-  let countdown=40;$("matchCountdown").textContent=countdown;
+  $("matchCountdown").textContent="40";
   matchTimer=setInterval(async()=>{
    try{
     const snap=await getDoc(lobbyRef()),data=snap.exists()?snap.data():{},queue=data.queue||[];
     const mine=queue.find(x=>x.uid===user.uid);
-    if(!mine){if((data.assignments||{})[user.uid])return;stopSearch("Your queue entry expired. Please search again.");return}
+    const assigned=(data.assignments||{})[user.uid];
+    if(assigned){
+     const code=assignedRoomCode(assigned);
+     if(code&&!assignedRoomBusy){assignedRoomBusy=true;await completeMatchJoin(code);}
+     return;
+    }
+    if(!mine){stopSearch("Your queue entry expired. Please search again.");return}
     const left=Math.max(0,Math.ceil((WAIT-(Date.now()-Number(mine.joinedAt||0)))/1000));
     $("matchCountdown").textContent=left;
     if(left===0&&!matchBusy){matchBusy=true;try{await formMatchIfReady()}finally{matchBusy=false}}
