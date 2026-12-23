@@ -1,113 +1,159 @@
-   
-<!doctype html>
+
+<!DOCTYPE html>
 <html lang="en">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>CHU Bingo Admin</title>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>CHU Bingo Admin Panel</title>
 <style>
 *{box-sizing:border-box}
-body{font:16px Arial,sans-serif;margin:0;background:#f3f5f8;color:#17202a}
-main{max-width:900px;margin:24px auto;padding:16px}
-section,.item{background:#fff;border:1px solid #dce1e8;border-radius:10px;padding:16px;margin:14px 0}
-h1{font-size:24px}
-h2{font-size:19px;margin-top:0}
-input,button{font:inherit;padding:11px;border:1px solid #b9c2ce;border-radius:7px;margin:5px 3px}
-input{width:min(100%,420px)}
-button{background:#173b67;color:#fff;border:0;cursor:pointer}
-button.red{background:#a52a2a}
-button.green{background:#27734a}
-.small{color:#5b6570;font-size:13px;overflow-wrap:anywhere}
-#message{font-weight:bold;margin:12px 4px;overflow-wrap:anywhere}
-.stat{font-size:26px;font-weight:bold}
-.row{display:flex;gap:12px;flex-wrap:wrap}
-.row section{flex:1;min-width:220px}
+body{margin:0;padding:15px;background:#0b1238;color:white;font-family:Arial,sans-serif}
+main{max-width:850px;margin:auto}
+h1{text-align:center;color:#ffd54a}
+section{background:#172354;padding:17px;margin:15px 0;border-radius:12px}
+h2{color:#ffd54a;font-size:19px}
+input{width:100%;padding:13px;margin:7px 0;border-radius:7px;border:1px solid #aaa;font-size:16px}
+button{padding:12px;margin:5px 3px;border:0;border-radius:7px;background:#ffd54a;color:#111;font-weight:bold;font-size:15px}
+button:disabled{opacity:.5}
+.green{background:#22b573;color:white}
+.red{background:#e34444;color:white}
+.small{font-size:13px;color:#c6d0ef;overflow-wrap:anywhere}
+.stat{font-size:27px;font-weight:bold;color:#42e6a4}
+.item{background:#263765;padding:13px;margin:10px 0;border-radius:8px;overflow-wrap:anywhere}
+#message{padding:12px;margin-top:10px;background:#263765;border-radius:7px;overflow-wrap:anywhere}
+.error{color:#ff7777}
+.ok{color:#4cffad}
 </style>
 </head>
 <body>
 <main>
-<h1>CHU Bingo — Admin Panel</h1>
+
+<h1>🎱 CHU BINGO ADMIN</h1>
 
 <section>
-<h2>Admin login</h2>
-<p class="small">Enter your Cloudflare secret CHU_ADMIN_TOKEN.</p>
-<input id="token" type="password" autocomplete="off" placeholder="CHU_ADMIN_TOKEN">
-<button onclick="loadAll()">Load admin data</button>
-<div id="message">Enter your admin token, then load data.</div>
+<h2>🔐 Admin Login</h2>
+<p class="small">Enter your Cloudflare CHU_ADMIN_TOKEN.</p>
+<input id="token" type="password" placeholder="Admin password">
+<button id="loadButton" onclick="loadAll()">LOAD ADMIN DATA</button>
+<div id="message">Enter your token to continue.</div>
 </section>
 
-<div class="row">
 <section>
-<h2>Business commission (15%)</h2>
+<h2>💰 Business Commission (15%)</h2>
 <div class="stat" id="commission">— ETB</div>
-<p class="small" id="commissionInfo">Calculated from recorded game commissions.</p>
-</section>
-<section>
-<h2>Settled games</h2>
+<p class="small">Total commission balance</p>
+<h2>Settled Games</h2>
 <div class="stat" id="games">—</div>
-<p class="small">Number of commission records found.</p>
-</section>
-</div>
-
-<section>
-<h2>Withdrawal requests</h2>
-<p class="small">Approve a request first. Send the Telebirr payment manually. Only after sending it, press “Mark paid”. Rejecting refunds the reserved amount to the player's wallet.</p>
-<div id="withdrawals">No data loaded.</div>
 </section>
 
 <section>
-<h2>Commission ledger</h2>
-<div id="ledger" class="small">No data loaded.</div>
+<h2>💳 Player Withdrawal Requests</h2>
+<p class="small">Approve first. Send Telebirr manually. Mark paid only after sending money. Reject refunds the player.</p>
+<div id="withdrawals">Not loaded.</div>
 </section>
+
+<section>
+<h2>🏦 Withdraw Business Commission</h2>
+<p class="small">Request payment of your available business commission to your Telebirr account.</p>
+<input id="commissionPhone" placeholder="Telebirr number (09XXXXXXXX)" maxlength="10">
+<input id="commissionAmount" type="number" min="1" step="0.01" placeholder="Amount in ETB">
+<button class="green" onclick="requestCommissionWithdrawal()">REQUEST COMMISSION PAYMENT</button>
+<div id="commissionRequests">Not loaded.</div>
+</section>
+
+<section>
+<h2>📒 Commission Ledger</h2>
+<div id="ledger">Not loaded.</div>
+</section>
+
 </main>
 
 <script>
+'use strict';
+
 const WORKER='https://chu-bingo-bot.bobitesfaye600.workers.dev';
 const el=id=>document.getElementById(id);
 
-async function api(path,method='GET',data){
- const token=el('token').value.trim();
- if(!token) throw new Error('Enter your CHU_ADMIN_TOKEN.');
- const options={
-  method,
-  headers:{
-   'Authorization':'Bearer '+token,
-   'Content-Type':'application/json'
-  }
- };
- if(data) options.body=JSON.stringify(data);
- const response=await fetch(WORKER+path,options);
- let result={};
- try{result=await response.json()}catch{}
- if(!response.ok) throw new Error(result.error||('Request failed: HTTP '+response.status));
- return result;
+function message(text,type=''){
+ el('message').textContent=text;
+ el('message').className=type;
 }
 
 function money(v){
- return (Number(v)0).toFixed(2)+' ETB';
+ return (Number(v)||0).toFixed(2)+' ETB';
+}
+
+async function api(path,method='GET',data){
+ const token=el('token').value.trim();
+ if(!token) throw new Error('Enter your admin token.');
+
+ const headers={'Authorization':'Bearer '+token};
+ const options={
+  method,
+  headers,
+  mode:'cors',
+  credentials:'omit',
+  cache:'no-store'
+ };
+
+ if(data!==undefined){
+  headers['Content-Type']='application/json';
+  options.body=JSON.stringify(data);
+ }
+
+ let response;
+ try{
+  response=await fetch(WORKER+path,options);
+ }catch(e){
+  throw new Error('Cannot connect to Worker. Check Worker CORS and deployment. '+e.message);
+ }
+
+ const raw=await response.text();
+ let result={};
+
+ try{
+  result=raw?JSON.parse(raw):{};
+ }catch(e){
+  throw new Error('Worker returned invalid data. HTTP '+response.status);
+ }
+
+ if(!response.ok){
+  throw new Error(result.error||'Request failed: HTTP '+response.status);
+ }
+
+ return result;
 }
 
 async function loadAll(){
- el('message').textContent='Loading…';
+ const b=el('loadButton');
+ b.disabled=true;
+ message('Connecting to CHU Bingo Worker...');
+
  try{
-  await Promise.all([loadWithdrawals(),loadCommission()]);
-  el('message').textContent='Admin data loaded.';
+  await Promise.all([
+   loadWithdrawals(),
+   loadCommission()
+  ]);
+  message('Admin data loaded successfully.','ok');
  }catch(e){
-  el('message').textContent=e.message;
+  message(e.message,'error');
+ }finally{
+  b.disabled=false;
  }
 }
 
 async function loadWithdrawals(){
  const result=await api('/admin/withdrawals');
  const list=Array.isArray(result.requests)?result.requests:[];
- el('withdrawals').innerHTML='';
+ const root=el('withdrawals');
+ root.replaceChildren();
 
  if(!list.length){
-  el('withdrawals').textContent='No withdrawal records returned by the Worker.';
+  root.textContent='No withdrawal records returned by Worker.';
   return;
  }
 
- list.sort((a,b)=>String(b.createdAt'').localeCompare(String(a.createdAt||'')));
+ list.sort((a,b)=>String(b.createdAt||'').localeCompare(String(a.createdAt||'')));
 
  for(const x of list){
   const card=document.createElement('div');
@@ -117,7 +163,8 @@ async function loadWithdrawals(){
   title.textContent=money(x.amount)+' — '+(x.status||'unknown');
 
   const details=document.createElement('p');
-  details.textContent='Telebirr: '+(x.phone||'not provided')+' | Player UID: '+(x.userId||'');
+  details.textContent='Telebirr: '+(x.phone||'Not provided')+
+   ' | Player UID: '+(x.userId||'');
 
   const date=document.createElement('p');
   date.className='small';
@@ -125,91 +172,162 @@ async function loadWithdrawals(){
 
   card.append(title,details,date);
 
-const add=(label,action,cls)=>{
-   const b=document.createElement('button');
-   b.textContent=label;
-   b.className=cls||'';
-   b.onclick=()=>changeWithdrawal(x.id,action);
-   card.append(b);
-  };
-
   if(x.status==='requested'){
-   add('Approve','approve');
-   add('Reject + refund','reject','red');
-  }else if(x.status==='approved'){
-   add('Mark paid after manual transfer','paid','green');
+   addButton(card,'APPROVE','approve',x.id,'green');
+   addButton(card,'REJECT + REFUND','reject',x.id,'red');
+  }else if(x.status==='approved'||x.status==='approved_pending_payout'){
+   addButton(card,'MARK PAID AFTER TRANSFER','paid',x.id,'green');
   }
 
-  el('withdrawals').append(card);
+  root.append(card);
  }
+}
+
+function addButton(card,label,action,id,cls){
+ const b=document.createElement('button');
+ b.textContent=label;
+ b.className=cls;
+ b.onclick=()=>changeWithdrawal(id,action);
+ card.append(b);
 }
 
 async function changeWithdrawal(id,action){
  if(!id){
-  el('message').textContent='This record has no ID; no action was sent.';
+  message('Missing withdrawal ID.','error');
   return;
  }
 
- if(action==='paid'&&!confirm('Have you already sent the money manually to the player?'))return;
- if(action==='reject'&&!confirm('Reject this request and refund the reserved amount to the player?'))return;
+ if(action==='paid'&&!confirm('Have you already sent the Telebirr money?'))return;
+ if(action==='reject'&&!confirm('Reject and refund this player?'))return;
 
  try{
+  message('Updating withdrawal...');
   const result=await api('/admin/withdrawal','POST',{
    withdrawalId:id,
    action
   });
-  el('message').textContent='Withdrawal updated: '+(result.status||'success');
+
+  message('Withdrawal updated: '+(result.status||'success'),'ok');
   await loadWithdrawals();
  }catch(e){
-  el('message').textContent=e.message;
+  message(e.message,'error');
  }
 }
 
 async function loadCommission(){
  const result=await api('/admin/commission');
  const account=result.account||{};
- const ledger=Array.isArray(result.ledger)?result.ledger:[];
 
- // The Worker stores the game commission in "commission".
- // Support older records that used "commissionAmount" or "amount".
- const ledgerTotal=ledger.reduce((sum,item)=>{
-  const value=item.commission??item.commissionAmount??item.amount??0;
-  return sum+(Number(value)0);
- },0);
+ el('commission').textContent=money(account.balance);
+ el('games').textContent=String(account.settledGames||0);
 
- // Use the ledger as the source for recorded game commissions.
- const displayedTotal=ledger.length
-  ? ledgerTotal
-  : (Number(account.balance)||0);
+ renderLedger(result.ledger||[]);
+ renderCommissionRequests(result.requests||[]);
+}
 
- el('commission').textContent=money(displayedTotal);
- el('games').textContent=String(
-  ledger.length||Number(account.settledGames)||0
- );
+function renderLedger(list){
+ const root=el('ledger');
+ root.replaceChildren();
 
- el('commissionInfo').textContent=
-  'Total from '+ledger.length+' recorded commission entries.';
-
- el('ledger').innerHTML='';
-
- if(!ledger.length){
-  el('ledger').textContent='No commission ledger entries found.';
+ if(!Array.isArray(list)||!list.length){
+  root.textContent='No commission ledger entries yet.';
   return;
  }
 
- ledger.sort((a,b)=>
-  String(b.createdAt'').localeCompare(String(a.createdAt||''))
- );
+ for(const x of list){
+  const item=document.createElement('div');
+  item.className='item';
+  item.textContent=money(x.commission??x.amount)+
+   ' | '+(x.roomId||x.gameId||'Game')+
+   ' | '+(x.createdAt||'');
+  root.append(item);
+ }
+}
 
- for(const item of ledger){
-  const amount=item.commission??item.commissionAmount??item.amount??0;
-  const line=document.createElement('p');
-  line.textContent=
-   money(amount)+
-   ' | Game: '+(item.roomId||item.gameId||'Unknown')+
-   ' | Pool: '+money(item.totalPool)+
-   ' | '+(item.createdAt||'');
-  el('ledger').append(line);
+function renderCommissionRequests(list){
+ const root=el('commissionRequests');
+ root.replaceChildren();
+
+ if(!Array.isArray(list)||!list.length){
+  root.textContent='No commission withdrawal requests.';
+  return;
+ }
+
+ for(const x of list){
+  const card=document.createElement('div');
+  card.className='item';
+
+  const title=document.createElement('h3');
+  title.textContent=money(x.amount)+' — '+x.status;
+
+  const detail=document.createElement('p');
+  detail.textContent='Telebirr: '+(x.phone||'')+' | '+(x.createdAt||'');
+
+  card.append(title,detail);
+
+  if(x.status==='requested'||x.status==='approved'){
+   addCommissionButton(card,'MARK PAID','paid',x.id,'green');
+   addCommissionButton(card,'CANCEL REQUEST','reject',x.id,'red');
+  }
+
+  root.append(card);
+ }
+}
+
+function addCommissionButton(card,label,action,id,cls){
+ const b=document.createElement('button');
+ b.textContent=label;
+ b.className=cls;
+ b.onclick=()=>processCommissionWithdrawal(id,action);
+ card.append(b);
+}
+
+async function requestCommissionWithdrawal(){
+ const phone=el('commissionPhone').value.trim();
+ const amount=Number(el('commissionAmount').value);
+
+ if(!/^0[0-9]{9}$/.test(phone)){
+  message('Enter a valid 10-digit Telebirr number.','error');
+  return;
+ }
+
+ if(!Number.isFinite(amount)||amount<=0){
+  message('Enter a valid withdrawal amount.','error');
+  return;
+ }
+
+ if(!confirm('Request '+money(amount)+' to Telebirr '+phone+'?'))return;
+
+ try{
+  const result=await api('/admin/commission/withdrawal','POST',{
+   action:'request',
+   phone,
+   amount
+  });
+
+  message('Commission request created: '+money(result.amount),'ok');
+  el('commissionAmount').value='';
+  await loadCommission();
+ }catch(e){
+  message(e.message,'error');
+ }
+}
+
+async function processCommissionWithdrawal(id,action){
+ if(action==='paid'&&!confirm('Have you already sent this Telebirr payment?'))return;
+ if(action==='reject'&&!confirm('Cancel this request and return funds to available commission?'))return;
+
+ try{
+  const result=await api('/admin/commission/withdrawal','POST',{
+   action,
+   withdrawalId:id,
+   confirmPaid:action==='paid'
+  });
+
+  message('Commission withdrawal: '+result.status,'ok');
+  await loadCommission();
+ }catch(e){
+  message(e.message,'error');
  }
 }
 </script>
