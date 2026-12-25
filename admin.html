@@ -1,3 +1,4 @@
+
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -65,10 +66,9 @@ placeholder="Cloudflare Worker URL">
 <section id="games" class="section">
 <div class="panel">
 <h2>🏆 Settled Games</h2>
-<div class="muted">
-The Worker route report does not show a settled-games endpoint.
-This section cannot load game records until that route exists.
-</div>
+<p>Total settled games: <b id="settledCount">0</b></p>
+<button class="load" onclick="loadCommission()">Load Settled Games</button>
+<div id="settledGamesList">Connect to load settled games.</div>
 </div>
 </section>
 
@@ -221,34 +221,29 @@ async function loadWithdrawals(){
     }
 
     $("withdrawalList").innerHTML = requests.map(w=>{
-      const id = w.withdrawalId || w.id || "";
+      const id = String(w.withdrawalId || w.id || "");
       const status = String(w.status || "unknown");
-      const actions = [];
+      let actions = "";
 
       if(status === "requested"){
-        actions.push(
-          '<button class="approve" onclick="withdrawalAction(\''+
-          safe(id)+'\',\'approve\')">Approve</button>',
-          '<button class="reject" onclick="withdrawalAction(\''+
-          safe(id)+'\',\'reject\')">Reject</button>'
-        );
+        actions =
+          '<button class="approve" data-id="'+safe(id)+'" data-action="approve">Approve</button>'+
+          '<button class="reject" data-id="'+safe(id)+'" data-action="reject">Reject</button>';
       }
 
-      if(status === "approved_pending_payout"){
-        actions.push(
-          '<button class="paid" onclick="withdrawalAction(\''+
-          safe(id)+'\',\'paid\')">Mark Paid</button>'
-        );
+      if(status === "approved"){
+        actions =
+          '<button class="paid" data-id="'+safe(id)+'" data-action="paid">Mark Paid</button>';
       }
 
       return '<div class="item">'+
         '<b>Withdrawal</b><br>'+
         'ID: '+safe(id)+'<br>'+
-        'Player: '+safe(w.userId || "")+'<br>'+
+        'Player: '+safe(w.userId || w.uid || "")+'<br>'+
         'Amount: '+money(w.amount)+'<br>'+
         'Phone: '+safe(w.phone || "")+'<br>'+
         'Status: '+safe(status)+'<br>'+
-        actions.join("")+
+        actions+
         '</div>';
     }).join("");
 
@@ -257,6 +252,13 @@ async function loadWithdrawals(){
     throw e;
   }
 }
+
+$("withdrawalList").addEventListener("click",function(event){
+  const button = event.target.closest("button[data-action]");
+  if(!button) return;
+
+  withdrawalAction(button.dataset.id,button.dataset.action);
+});
 
 async function withdrawalAction(id,action){
   if(!id){
@@ -282,9 +284,57 @@ async function withdrawalAction(id,action){
   }
 }
 
+function renderSettledGames(data){
+  const account = data.account || {};
+  const ledger = Array.isArray(data.ledger) ? data.ledger : [];
+
+  const games = ledger.filter(item=>{
+    const type = String(item.type || item.description || "").toLowerCase();
+    return Boolean(
+      item.roomId ||
+      item.gameId ||
+      type.includes("settle") ||
+      type.includes("game")
+    );
+  });
+
+  $("settledCount").textContent =
+    account.settledGames ?? games.length;
+
+  if(!games.length){
+    $("settledGamesList").innerHTML =
+      '<div class="item">No settled game records were returned in the commission ledger.</div>';
+    return;
+  }
+
+  $("settledGamesList").innerHTML = games.map(g=>{
+    let winners = "Not recorded";
+
+    if(Array.isArray(g.winners) && g.winners.length){
+      winners = g.winners.map(w=>{
+        if(typeof w === "string") return safe(w);
+        return safe(w.name || w.uid || w.userId || "Winner");
+      }).join(", ");
+    }else if(typeof g.winners === "string" && g.winners){
+      winners = safe(g.winners);
+    }
+
+    return '<div class="item">'+
+      '<b>🏆 Settled Game</b><br>'+
+      'Room: '+safe(g.roomId || g.gameId || g.id || "Not recorded")+'<br>'+
+      'Total Pool: '+money(g.totalPool)+'<br>'+
+      'Operator Commission: '+money(g.commission)+'<br>'+
+      'Winner Prize Pool: '+money(g.prizePool)+'<br>'+
+      'Winners: '+winners+'<br>'+
+      '<span class="small">'+safe(g.createdAt || g.date || "")+'</span>'+
+      '</div>';
+  }).join("");
+}
+
 async function loadCommission(){
   $("ledgerList").textContent = "Loading ledger...";
   $("commissionHistory").textContent = "Loading history...";
+  $("settledGamesList").textContent = "Loading settled games...";
 
   try{
     const data = await api("/admin/commission");
@@ -310,6 +360,8 @@ async function loadCommission(){
         '</div>').join("")
       : '<div class="item">No ledger entries returned by the server.</div>';
 
+    renderSettledGames(data);
+
     const requests = Array.isArray(data.requests) ? data.requests : [];
 
     $("commissionHistory").innerHTML = requests.length
@@ -321,11 +373,12 @@ async function loadCommission(){
         '</div>').join("")
       : '<div class="item">No commission withdrawal requests.</div>';
 
-    message("Commission information loaded.",true);
+    message("Commission, ledger and settled-game data loaded.",true);
 
   }catch(e){
     showError("ledgerList",e);
     showError("commissionHistory",e);
+    showError("settledGamesList",e);
     message("Commission loading failed: " + e.message);
     throw e;
   }
