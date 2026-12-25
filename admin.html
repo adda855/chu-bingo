@@ -289,10 +289,8 @@ async function requestCommissionWithdrawal(){
 }
 
 async function refreshAll(){
+ showMessage("Connecting to Chu Bingo Worker...");
  await loadWithdrawals();
- await loadGames();
- await loadCommission();
- await loadLedger();
 }
 
 </script>
