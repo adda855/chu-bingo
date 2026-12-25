@@ -7,8 +7,167 @@
 <title>CHU Bingo Admin</title>
 <style>
 *{box-sizing:border-box}
-body{margin:0;padding:15px;background:#071426;color:#f4f7fb;font-family:Arial}
-.container{max-width:900px;margin:auto}
+body{
+ margin:0;padding:18px;
+ background:#071426;color:#f4f7fb;
+ font-family:Arial,sans-serif
+}
+.container{max-width:850px;margin:auto}
 h1{color:#36d6ff;text-align:center}
-.panel{background:#11243a;padding:16px;margin:14px 0;border-radius:13px}
-input{width:100%;padding:13px;margin:8px 0;background:#071426;color:white;border:1px solid #456;border-radius:8
+.panel{
+ background:#11243a;padding:16px;
+ margin:15px 0;border-radius:12px
+}
+button{
+ border:0;padding:12px 16px;
+ border-radius:8px;font-weight:bold;
+ margin:5px;cursor:pointer
+}
+.load{background:#36d6ff}
+.approve{background:#20c878}
+.reject{background:#ff5757;color:white}
+.paid{background:#e6b83f}
+input{
+ width:100%;padding:12px;margin:8px 0;
+ border-radius:7px;border:1px solid #456;
+ background:#071426;color:white
+}
+.request{
+ background:#1b3550;padding:14px;
+ margin:12px 0;border-radius:10px;
+ overflow-wrap:anywhere
+}
+.small{color:#b6c7d8;font-size:13px}
+#message{padding:10px;color:#ffd66b}
+</style>
+</head>
+<body>
+<div class="container">
+<h1>🎱 CHU BINGO ADMIN</h1>
+
+<div class="panel">
+<h3>Admin connection</h3>
+<input id="workerUrl" placeholder="Cloudflare Worker URL">
+<input id="adminToken" type="password"
+placeholder="Admin token">
+<button class="load" onclick="loadRequests()">
+Load Withdrawals
+</button>
+<div id="message">Ready.</div>
+</div>
+
+<div class="panel">
+<h3>Withdrawal Requests</h3>
+<div id="requests">Press Load Withdrawals.</div>
+</div>
+</div>
+
+<script>
+const $ = id => document.getElementById(id);
+
+function config(){
+ const url=$("workerUrl").value.trim().replace(/\/+$/,"");
+ const token=$("adminToken").value.trim();
+ if(!url || !token) throw Error("Enter Worker URL and admin token.");
+ return {url,token};
+}
+
+async function api(path,options={}){
+ const c=config();
+ const response=await fetch(c.url+path,{
+  ...options,
+  headers:{
+   "Content-Type":"application/json",
+   "Authorization":"Bearer "+c.token,
+   ...(options.headers||{})
+  }
+ });
+ const data=await response.json();
+ if(!response.ok) throw Error(data.error||data.message||"Server error");
+ return data;
+}
+
+function showMessage(message){
+ $("message").textContent=message;
+}
+
+async function loadRequests(){
+ $("requests").textContent="Loading...";
+ try{
+  const data=await api("/admin/withdrawals");
+  const list=data.withdrawals||[];
+  if(!list.length){
+   $("requests").textContent="No withdrawal requests found.";
+   return;
+  }
+  $("requests").innerHTML="";
+  list.forEach(w=>{
+   const div=document.createElement("div");
+   div.className="request";
+
+   const add=(label,value)=>{
+    const p=document.createElement("p");
+    p.textContent=label+": "+(value??"");
+    div.appendChild(p);
+   };
+
+   add("Withdrawal ID",w.withdrawalId);
+   add("User ID",w.userId);
+   add("Amount",w.amount+" ETB");
+   add("Phone",w.phone);
+   add("Date",w.createdAt);
+   add("Status",w.status);
+
+   const button=(label,cls,action)=>{
+    const b=document.createElement("button");
+    b.textContent=label;
+    b.className=cls;
+    b.onclick=()=>performAction(w.withdrawalId,action);
+    div.appendChild(b);
+   };
+
+   if(w.status==="requested"){
+    button("Approve","approve","approve");
+    button("Reject + Refund","reject","reject");
+   }
+
+   if(w.status==="approved_pending_payout"){
+    button("Mark as Paid","paid","paid");
+    const note=document.createElement("p");
+    note.className="small";
+    note.textContent="Send the money manually before marking paid.";
+    div.appendChild(note);
+   }
+
+   $("requests").appendChild(div);
+  });
+  showMessage("Loaded "+list.length+" requests.");
+ }catch(e){
+  $("requests").textContent=e.message;
+  showMessage("Could not load withdrawals.");
+ }
+}
+
+async function performAction(withdrawalId,action){
+ const messages={
+  approve:"Approve this withdrawal?",
+  reject:"Reject and refund this withdrawal?",
+  paid:"Confirm that you have sent this payment?"
+ };
+ if(!confirm(messages[action])) return;
+
+ try{
+  showMessage("Processing...");
+  await api("/admin/withdrawals/action",{
+   method:"POST",
+   body:JSON.stringify({withdrawalId,action})
+  });
+  showMessage("Action successful.");
+  await loadRequests();
+ }catch(e){
+  showMessage("Error: "+e.message);
+ }
+}
+</script>
+</body>
+</html>
