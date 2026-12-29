@@ -953,21 +953,19 @@ $("nextGameBox").classList.add("hidden");
 
 }
 
-
 function startNextGameCountdown(){
 
-if(!roomId||nextGameHandled||!autoNextEnabled)return;
+if(!roomId||nextGameHandled)return;
+
+autoNextEnabled=true;
 
 const key="chuNextGame_"+user.uid+"_"+roomId;
 
 let saved=Number(localStorage.getItem(key)||0);
 
-if(!saved||saved<Date.now()){
-
-saved=Date.now()+NEXT_GAME_MS;
-
+if(!saved||saved<=Date.now()){
+saved=Date.now()+40000;
 localStorage.setItem(key,String(saved));
-
 }
 
 nextGameAt=saved;
@@ -975,19 +973,14 @@ nextGameRoomId=roomId;
 
 $("nextGameBox").classList.remove("hidden");
 
-if(nextGameTimer)clearInterval(nextGameTimer);
-
-nextGameTimer=setInterval(()=>{
+function updateCountdown(){
 
 const remaining=Math.max(0,nextGameAt-Date.now());
 
-const minutes=Math.floor(remaining/60000);
-
-const seconds=Math.floor((remaining%60000)/1000);
+const seconds=Math.ceil(remaining/1000);
 
 $("nextGameCountdown").textContent=
-String(minutes).padStart(2,"0")+":"+
-String(seconds).padStart(2,"0");
+"00:"+String(seconds).padStart(2,"0");
 
 if(remaining<=0){
 
@@ -997,10 +990,19 @@ nextGameTimer=null;
 beginNextGameSearch();
 
 }
+}
 
-},1000);
+if(nextGameTimer)clearInterval(nextGameTimer);
+
+updateCountdown();
+
+if(nextGameAt>Date.now()){
+nextGameTimer=setInterval(updateCountdown,250);
+}
 
 }
+
+
 
 
 /* AUTOMATICALLY SEARCH FOR NEXT GAME */
