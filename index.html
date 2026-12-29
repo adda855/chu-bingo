@@ -1,3 +1,4 @@
+
 <!doctype html>
 <html lang="en">
 <head>
@@ -653,6 +654,7 @@ await formMatchIfReady();
 
 }
 
+
 /* JOIN MATCH */
 
 async function completeMatchJoin(code,playerData){
@@ -690,6 +692,14 @@ roomData=snap.data();
 
 nextGameHandled=false;
 autoStartDone=false;
+
+// Reset previous game's display
+$("currentCall").textContent="---";
+renderHistory([]);
+$("status").textContent="Waiting for game...";
+$("players").innerHTML="";
+$("nextGameBox").classList.add("hidden");
+$("nextGameCountdown").textContent="00:40";
 
 isHost=roomData.hostUid===user.uid;
 
@@ -778,7 +788,12 @@ grid.className="card-grid";
 
 const nums=Array.isArray(p.card)?p.card:[];
 
-const called=new Set(roomData?.calledNumbers||[]);
+// Do not mark cards with old calls after the game ends
+const called=new Set(
+roomData&&!roomHasEnded(roomData)
+?(roomData.calledNumbers||[])
+:[]
+);
 
 nums.forEach((n,i)=>{
 
@@ -863,8 +878,22 @@ if(!snap.exists())return;
 
 roomData=snap.data();
 
+const ended=roomHasEnded(roomData);
+
+if(ended){
+
+// Never display previous game's calls as current calls
+$("currentCall").textContent="---";
+renderHistory([]);
+
+}else{
+
 $("currentCall").textContent=
 roomData.currentNumber??"---";
+
+renderHistory(roomData.calledNumbers||[]);
+
+}
 
 $("status").textContent=
 roomData.status||"Waiting...";
@@ -872,9 +901,7 @@ roomData.status||"Waiting...";
 $("callBtn").disabled=
 !isHost||roomData.status!=="playing";
 
-renderHistory(roomData.calledNumbers||[]);
-
-if(roomHasEnded(roomData)){
+if(ended){
 
 startNextGameCountdown();
 
@@ -884,6 +911,7 @@ stopNextGameCountdown();
 
 }
 
+renderPlayers();
 checkAutoStart();
 
 });
@@ -954,15 +982,27 @@ autoCallBusy=false;
 }
 
 
-/* 40 SECOND AUTOMATIC NEXT GAME 
+/* 40 SECOND AUTOMATIC NEXT GAME */
+
+function stopNextGameCountdown(){
+
+if(nextGameTimer){
+clearInterval(nextGameTimer);
+nextGameTimer=null;
+}
+
+$("nextGameBox").classList.add("hidden");
+
+}
+
+
 function startNextGameCountdown(){
 
 if(!roomId||nextGameHandled||!autoNextEnabled||!user)return;
 
-// Hide previous game's calls immediately
+// Clear old calls from the screen immediately
 $("currentCall").textContent="---";
 renderHistory([]);
-$("status").textContent="Game finished. Preparing the next game...";
 $("callBtn").disabled=true;
 
 const key="chuNextGame_40s_v2_"+user.uid+"_"+roomId;
@@ -991,8 +1031,10 @@ $("nextGameCountdown").textContent=
 
 if(remaining<=0){
 
+if(nextGameTimer){
 clearInterval(nextGameTimer);
 nextGameTimer=null;
+}
 
 beginNextGameSearch();
 return false;
@@ -1008,6 +1050,7 @@ nextGameTimer=setInterval(updateCountdown,250);
 }
 
 }
+
 
 /* AUTOMATICALLY SEARCH FOR NEXT GAME */
 
@@ -1040,6 +1083,13 @@ roomData=null;
 playerDocs=[];
 isHost=false;
 autoStartDone=false;
+autoStartBusy=false;
+
+// Clear old game display and player cards
+$("currentCall").textContent="---";
+renderHistory([]);
+$("players").innerHTML="";
+$("status").textContent="Finding a new game...";
 
 await clearMyAssignment(oldRoom);
 
