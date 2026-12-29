@@ -956,21 +956,15 @@ autoCallBusy=false;
 
 /* 40 SECOND AUTOMATIC NEXT GAME */
 
-function stopNextGameCountdown(){
-
-if(nextGameTimer){
-clearInterval(nextGameTimer);
-nextGameTimer=null;
-}
-
-$("nextGameBox").classList.add("hidden");
-
-}
-
-
 function startNextGameCountdown(){
 
 if(!roomId||nextGameHandled||!autoNextEnabled||!user)return;
+
+// Hide previous game's calls immediately
+$("currentCall").textContent="---";
+renderHistory([]);
+$("status").textContent="Game finished. Preparing the next game...";
+$("callBtn").disabled=true;
 
 const key="chuNextGame_40s_v2_"+user.uid+"_"+roomId;
 
@@ -998,13 +992,12 @@ $("nextGameCountdown").textContent=
 
 if(remaining<=0){
 
-if(nextGameTimer){
 clearInterval(nextGameTimer);
 nextGameTimer=null;
-}
 
 beginNextGameSearch();
 return false;
+
 }
 
 return true;
@@ -1016,7 +1009,6 @@ nextGameTimer=setInterval(updateCountdown,250);
 }
 
 }
-
 
 /* AUTOMATICALLY SEARCH FOR NEXT GAME */
 
