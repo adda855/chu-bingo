@@ -127,7 +127,7 @@ getFirestore,doc,getDoc,onSnapshot,collection,runTransaction
 
 
 const firebaseConfig = {
-  apiKey: "AIzaSyD42JZbRUjqVw0sqEO5VA3HSdNQliB58o",
+  apiKey: "AIzaSyD42JZbRUjqV0sqEO5aVA3HSdNQliB58o",
   authDomain: "chubingo.firebaseapp.com",
   projectId: "chubingo",
   storageBucket: "chubingo.firebasestorage.app",
@@ -430,6 +430,10 @@ assigned,playerSnap.data()
 if(!opened)await clearMyAssignment(assigned);
 
 return opened;
+
+}
+
+
 /* FIND PLAYERS */
 
 async function findMatch(){
@@ -793,7 +797,9 @@ root.appendChild(card);
 });
 
 }
-}/* AUTOMATIC GAME START */
+
+
+/* AUTOMATIC GAME START */
 
 async function checkAutoStart(){
 
@@ -994,7 +1000,10 @@ beginNextGameSearch();
 
 },1000);
 
-}/* AUTOMATICALLY SEARCH FOR NEXT GAME */
+}
+
+
+/* AUTOMATICALLY SEARCH FOR NEXT GAME */
 
 async function beginNextGameSearch(){
 
