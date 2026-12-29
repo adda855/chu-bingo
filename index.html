@@ -1056,46 +1056,12 @@ $("roomPanel").classList.remove("hidden");
 
 $("roleLabel").textContent=
 isHo
-I checked your latest index.html.
 
-The correction has NOT been applied yet.
-
-Find this section, approximately line 430:
-
-async function completeMatchJoin(code,playerData){
-
-Inside it, find the old line:
-
-await workerCall("/game/join",{roomId:code});
-
-Replace it with:
 
 await workerCall("/game/join",{
 roomId:code,
 luckyNumbers:playerData.luckyNumbers || selectedNumbers
 });
-
-Save and publish your changes.
-
-Don't change the Worker or any other code yet.
-
-tell the perfect line not 430
-Find this exact line in your index.html:
-
-await workerCall("/game/join",{roomId:code});
-
-Replace that one line only with:
-
-await workerCall("/game/join",{roomId:code,luckyNumbers:playerData.luckyNumbers?.length?playerData.luckyNumbers:selectedNumbers});
-
-Don't change anything else.
-
-
-Context window full
-Start a new chat with an automatic summary of this conversation, or upgrade to continue here with more context available in every chat.
-
-
-
 
 roomId=code;
 
