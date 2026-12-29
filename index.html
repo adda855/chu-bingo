@@ -372,7 +372,7 @@ async function openAlreadyJoinedRoom(code,playerData){
 
 const snap=await getDoc(doc(db,"rooms",code));
 
-if(!snap.exists()||roomHasEnded(snap.data()))return false;
+if(!snap.exists())return false;
 
 roomId=code;
 roomData=snap.data();
@@ -631,6 +631,10 @@ doc(db,"rooms",assigned,"players",user.uid)
 
 if(playerSnap.exists()){
 await completeMatchJoin(assigned,playerSnap.data());
+}else{
+await clearMyAssignment(assigned);
+$("matchStatus").textContent=
+"An old game assignment was cleared. Please start matchmaking again.";
 }
 
 }catch(e){
@@ -660,427 +664,35 @@ assignedRoomBusy=true;
 
 try{
 
+const joinNumbers=
+Array.isArray(playerData?.luckyNumbers)&&playerData.luckyNumbers.length
+?playerData.luckyNumbers
+:selectedNumbers;
 
-Loading older messages…
-<!doctype html>
-<html lang="en">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<title>CHU Bingo - Live Multiplayer</title>
-<style>
-*{box-sizing:border-box}
-body{margin:0;background:#0b1238;color:white;font-family:Arial,sans-serif;text-align:center}
-header{background:#11194a;padding:17px;font-size:23px;font-weight:bold}
-.wrap{max-width:950px;margin:auto;padding:12px}
-.panel{background:#171f59;padding:16px;border-radius:14px;margin:12px 0}
-input{padding:13px;border:0;border-radius:9px;font-size:16px;max-width:100%}
-button{padding:12px 17px;border:0;border-radius:9px;background:#ffd32a;color:#111;font-size:15px;font-weight:bold;margin:4px}
-button:disabled{opacity:.45}
-.secondary{background:#b9c7ff}
-.danger{background:#ff8585}
-.small{font-size:13px;color:#cbd5ff;line-height:1.5}
-.status{min-height:25px;font-weight:bold;margin:12px 0}
-.hidden{display:none!important}
-.match-box{background:#101844;border:1px solid #5362b5;border-radius:12px;padding:14px;margin:14px auto}
-.match-time{font-size:30px;color:#ffd32a;font-weight:bold}
-.selection-summary{background:#101844;border-radius:12px;padding:12px;margin:12px 0}
-.number-grid{display:grid;grid-template-columns:repeat(10,minmax(0,1fr));gap:5px;margin:12px 0}
-.number{padding:9px 2px;background:white;color:#17204c;border-radius:6px;font-size:14px;font-weight:bold;min-width:0;margin:0}
-.number.selected{background:#19c96b;color:white;outline:2px solid white}
-.players{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:12px}
-.player{background:#202968;padding:12px;border-radius:12px;min-width:0}
-.bingo-card{background:#151e52;border:1px solid #6373c2;border-radius:10px;padding:9px;margin-top:12px}
-.bingo-card h4{margin:4px 0 9px;color:#ffd32a}
-.card-grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px}
-.cell{background:white;color:#111;aspect-ratio:1;min-width:0;display:flex;align-items:center;justify-content:center;border-radius:5px;font-weight:bold;font-size:clamp(12px,3vw,17px)}
-.marked{background:#20d46b;color:white}
-.free{background:#ff8c00;color:white}
-.history{display:flex;gap:5px;flex-wrap:wrap;justify-content:center}
-.history span{background:#333b78;padding:6px 8px;border-radius:6px}
-.big{font-size:48px;font-weight:bold}
-#startSearch{background:#19c96b;color:#071426;font-size:17px;padding:15px 24px}
-#nextGameCountdown{font-size:34px;color:#ffd32a;font-weight:bold}
-@media(max-width:450px){
-.number-grid{grid-template-columns:repeat(5,minmax(0,1fr))}
-.number{padding:11px 2px}
-.wrap{padding:8px}
-.panel{padding:11px}
+if(!joinNumbers.length){
+throw new Error("Your selected lucky numbers were not found. Please select again.");
 }
-</style>
-</head>
-<body>
-
-<header>🎱 CHU BINGO — LIVE MULTIPLAYER</header>
-
-<main class="wrap">
-
-<section class="panel" id="entryPanel">
-<button class="secondary" onclick="location.href='wallet.html'">💳 Wallet</button>
-<h2>Play CHU Bingo</h2>
-<p class="small">Find players automatically. No room codes to enter or share.</p>
-
-<input id="playerName" maxlength="30" placeholder="Enter your player name">
-
-<div class="selection-summary">
-<h3>🎯 Choose Your Lucky Numbers</h3>
-<p class="small">Select numbers from 1 to 500. Tap again to remove a selection.</p>
-<div id="selectedCount">Selected: 0</div>
-<div id="totalCost" style="font-size:27px;color:#ffd32a;font-weight:bold">0 ETB</div>
-<p class="small">20 ETB per selected number. No charge while waiting.</p>
-<button class="secondary" id="clearNumbers">Clear Selection</button>
-</div>
-
-<div id="numberGrid" class="number-grid"></div>
-
-<div class="match-box">
-<h3>⚡ Automatic Matchmaking</h3>
-<p class="small">At least two players are required.</p>
-<div id="matchStatus" class="status">Enter your name and select your numbers.</div>
-<div id="matchCountdown" class="match-time">READY</div>
-<button id="startSearch">🚀 START MATCHMAKING</button>
-<button id="cancelSearch" class="danger hidden">Cancel Search</button>
-</div>
-
-<div id="entryStatus" class="status">Connecting to Firebase...</div>
-</section>
-
-<section class="panel hidden" id="roomPanel">
-<h2>🎱 Your Bingo Game</h2>
-<div id="roleLabel" class="small"></div>
-<button id="callBtn" disabled>📢 Call Number</button>
-<button id="leaveBtn" class="danger">Leave Game</button>
-<button class="secondary" onclick="location.href='wallet.html'">💳 Wallet</button>
-
-<div class="panel">
-<div>CURRENT CALL</div>
-<div id="currentCall" class="big">---</div>
-<div id="status" class="status">Waiting for game...</div>
-</div>
-
-<div class="panel">
-<b>Called Numbers</b>
-<div id="history" class="history">No numbers called yet</div>
-</div>
-
-<div class="panel hidden" id="nextGameBox">
-<b>Next game starts in</b>
-<div id="nextGameCountdown">00:40</div>
-<p class="small">Next matchmaking starts automatically when the countdown finishes.</p>
-</div>
-
-<h2>Players and Bingo Cards</h2>
-<div id="players" class="players"></div>
-<p class="small">15% commission goes to CHU Bingo. 85% goes to the verified winner.</p>
-</section>
-
-</main>
-
-<script type="module">
-
-import {initializeApp}
-from "https://www.gstatic.com/firebasejs/12.19.0/firebase-app.js";
-
-import {
-getAuth,signInAnonymously,onAuthStateChanged
-} from "https://www.gstatic.com/firebasejs/12.19.0/firebase-auth.js";
-
-import {
-getFirestore,doc,getDoc,onSnapshot,collection,runTransaction
-} from "https://www.gstatic.com/firebasejs/12.19.0/firebase-firestore.js";
-
-
-const firebaseConfig = {
-  apiKey: "AIzaSyD42JZbRUjqVw0sqEO5aVA3HSdNQliB58o",
-  authDomain: "chubingo.firebaseapp.com",
-  projectId: "chubingo",
-  storageBucket: "chubingo.firebasestorage.app",
-  messagingSenderId: "420369208507",
-  appId: "1:420369208507:web:482edd0a65c65d06b6859e",
-  measurementId: "G-VCZR013WT4"
-};
-
-const app=initializeApp(firebaseConfig);
-const auth=getAuth(app);
-const db=getFirestore(app);
-
-const $=id=>document.getElementById(id);
-
-const WORKER="https://chu-bingo-bot.bobitesfaye600.workers.dev";
-
-const PRICE=20;
-const MIN_PLAYERS=2;
-const MAX_PLAYERS=500;
-const NEXT_GAME_MS=40*1000;
-
-let user=null;
-let selectedNumbers=[];
-let roomId=null;
-let roomData=null;
-let playerDocs=[];
-
-let isHost=false;
-let roomUnsub=null;
-let playerUnsub=null;
-let matchUnsub=null;
-
-let matchTimer=null;
-let autoCallTimer=null;
-let nextGameTimer=null;
-
-let matchBusy=false;
-let autoCallBusy=false;
-let autoStartBusy=false;
-let autoStartDone=false;
-
-let assignedRoomBusy=false;
-let nextGameHandled=false;
-
-let autoNextEnabled=false;
-let nextGameAt=0;
-let nextGameRoomId=null;
-let searchStartedAt=0;
-
-
-const lobbyRef=()=>doc(db,"matchmaking","global");
-const roomRef=()=>doc(db,"rooms",roomId);
-
-function name(){
-return $("playerName").value.trim().slice(0,30)||"Player";
-}
-
-function friendlyError(e){
-return e?.message||"Something went wrong.";
-}
-
-
-/* CLOUDFLARE WORKER CONNECTION */
-
-async function workerCall(path,data){
-if(!user)throw new Error("Firebase login is not ready.");
-
-const token=await user.getIdToken(true);
-
-const response=await fetch(WORKER+path,{
-method:"POST",
-headers:{
-"Authorization":"Bearer "+token,
-"Content-Type":"application/json"
-},
-body:JSON.stringify(data)
-});
-
-let result={};
-try{result=await response.json()}catch{}
-
-if(!response.ok){
-throw new Error(result.message||result.error||"Game request failed.");
-}
-
-return result;
-}
-
-
-/* NUMBER SELECTION */
-
-function updateSelection(){
-
-$("selectedCount").textContent=
-"Selected: "+selectedNumbers.length;
-
-$("totalCost").textContent=
-(selectedNumbers.length*PRICE)+" ETB";
-
-document.querySelectorAll(".number").forEach(b=>{
-b.classList.toggle(
-"selected",
-selectedNumbers.includes(Number(b.dataset.number))
-);
-});
-}
-
-function createNumberGrid(){
-
-const grid=$("numberGrid");
-const fragment=document.createDocumentFragment();
-
-for(let n=1;n<=500;n++){
-
-const b=document.createElement("button");
-
-b.className="number";
-b.textContent=n;
-b.dataset.number=n;
-
-b.addEventListener("click",()=>{
-
-if(searchStartedAt||roomId)return;
-
-selectedNumbers=selectedNumbers.includes(n)
-?selectedNumbers.filter(x=>x!==n)
-:[...selectedNumbers,n].sort((a,b)=>a-b);
-
-updateSelection();
-
-});
-
-fragment.appendChild(b);
-}
-
-grid.appendChild(fragment);
-updateSelection();
-}
-
-$("clearNumbers").onclick=()=>{
-if(searchStartedAt||roomId)return;
-selectedNumbers=[];
-updateSelection();
-};
-
-
-/* MATCHMAKING CONTROLS */
-
-function setSearchControls(active){
-
-$("cancelSearch").classList.toggle("hidden",!active);
-$("startSearch").classList.toggle("hidden",active);
-$("clearNumbers").disabled=active;
-
-}
-
-function stopSearch(message){
-
-if(matchTimer){
-clearInterval(matchTimer);
-matchTimer=null;
-}
-
-if(matchUnsub){
-matchUnsub();
-matchUnsub=null;
-}
-
-searchStartedAt=0;
-
-setSearchControls(false);
-
-$("matchStatus").textContent=message;
-$("matchCountdown").textContent="READY";
-
-}
-
-function assignmentRoomId(value){
-
-if(typeof value==="string")return value.trim();
-
-if(value&&typeof value==="object"){
-return String(value.roomId||value.roomID||value.id||"").trim();
-}
-
-return "";
-}
-
-function roomHasEnded(data){
-
-if(!data)return true;
-
-const status=String(data.status||"").toLowerCase();
-
-return data.gameWon===true||
-data.settled===true||
-["ended","finished","complete","completed","settled","cancelled","canceled","closed","won"].includes(status);
-
-}
-
-
-/* CLEAR OLD GAME ASSIGNMENT */
-
-async function clearMyAssignment(expectedRoomId){
-
-await runTransaction(db,async tx=>{
-
-const snap=await tx.get(lobbyRef());
-
-if(!snap.exists())return;
-
-const data=snap.data();
-
-const assignments={...(data.assignments||{})};
-
-const current=assignments[user.uid];
-
-if(
-expectedRoomId===undefined||
-assignmentRoomId(current)===expectedRoomId||
-!assignmentRoomId(current)
-){
-delete assignments[user.uid];
-}
-
-const queue=(data.queue||[]).filter(x=>x.uid!==user.uid);
-
-tx.set(lobbyRef(),{
-assignments,
-queue,
-updatedAt:Date.now()
-},{merge:true});
-
-});
-
-}
-
-
-/* REOPEN AN EXISTING GAME */
-
-async function openAlreadyJoinedRoom(code,playerData){
-
-const snap=await getDoc(doc(db,"rooms",code));
-
-if(!snap.exists()||roomHasEnded(snap.data()))return false;
-
-roomId=code;
-roomData=snap.data();
-
-nextGameHandled=false;
-autoStartDone=false;
-
-selectedNumbers=Array.isArray(playerData.luckyNumbers)
-?playerData.luckyNumbers:[...selectedNumbers];
-
-updateSelection();
-
-isHost=roomData.hostUid===user.uid;
-
-$("entryPanel").classList.add("hidden");
-$("roomPanel").classList.remove("hidden");
-
-$("roleLabel").textContent=
-isHo
-
-
-await workerCall("/game/join",{
-roomId:code,
-luckyNumbers:playerData.luckyNumbers || selectedNumbers
-});
-
-roomId=code;
 
 const snap=await getDoc(doc(db,"rooms",code));
 
 if(!snap.exists()){
-throw new Error("Game room not found.");
+await clearMyAssignment(code);
+throw new Error("Game room not found. The old assignment was cleared. Please search again.");
 }
 
+await workerCall("/game/join",{
+roomId:code,
+luckyNumbers:joinNumbers
+});
+
+roomId=code;
 roomData=snap.data();
 
 nextGameHandled=false;
 autoStartDone=false;
 
 isHost=roomData.hostUid===user.uid;
-
-if(Array.isArray(playerData.luckyNumbers)){
-selectedNumbers=playerData.luckyNumbers;
-}
+selectedNumbers=joinNumbers;
 
 updateSelection();
 
@@ -1354,18 +966,17 @@ $("nextGameBox").classList.add("hidden");
 
 }
 
+
 function startNextGameCountdown(){
 
-if(!roomId||nextGameHandled)return;
+if(!roomId||nextGameHandled||!autoNextEnabled||!user)return;
 
-autoNextEnabled=true;
-
-const key="chuNextGame_"+user.uid+"_"+roomId;
+const key="chuNextGame_40s_v2_"+user.uid+"_"+roomId;
 
 let saved=Number(localStorage.getItem(key)||0);
 
-if(!saved||saved<=Date.now()){
-saved=Date.now()+40000;
+if(!saved){
+saved=Date.now()+NEXT_GAME_MS;
 localStorage.setItem(key,String(saved));
 }
 
@@ -1374,10 +985,11 @@ nextGameRoomId=roomId;
 
 $("nextGameBox").classList.remove("hidden");
 
-function updateCountdown(){
+if(nextGameTimer)clearInterval(nextGameTimer);
+
+const updateCountdown=()=>{
 
 const remaining=Math.max(0,nextGameAt-Date.now());
-
 const seconds=Math.ceil(remaining/1000);
 
 $("nextGameCountdown").textContent=
@@ -1385,25 +997,24 @@ $("nextGameCountdown").textContent=
 
 if(remaining<=0){
 
+if(nextGameTimer){
 clearInterval(nextGameTimer);
 nextGameTimer=null;
+}
 
 beginNextGameSearch();
-
+return false;
 }
-}
 
-if(nextGameTimer)clearInterval(nextGameTimer);
+return true;
 
-updateCountdown();
+};
 
-if(nextGameAt>Date.now()){
+if(updateCountdown()){
 nextGameTimer=setInterval(updateCountdown,250);
 }
 
 }
-
-
 
 
 /* AUTOMATICALLY SEARCH FOR NEXT GAME */
@@ -1441,7 +1052,7 @@ autoStartDone=false;
 await clearMyAssignment(oldRoom);
 
 localStorage.removeItem(
-"chuNextGame_"+user.uid+"_"+oldRoom
+"chuNextGame_40s_v2_"+user.uid+"_"+oldRoom
 );
 
 $("roomPanel").classList.add("hidden");
