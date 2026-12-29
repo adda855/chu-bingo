@@ -653,7 +653,6 @@ await formMatchIfReady();
 
 }
 
-
 /* JOIN MATCH */
 
 async function completeMatchJoin(code,playerData){
@@ -664,20 +663,14 @@ assignedRoomBusy=true;
 
 try{
 
-const joinNumbers=
-Array.isArray(playerData?.luckyNumbers)&&playerData.luckyNumbers.length
-?playerData.luckyNumbers
-:selectedNumbers;
+const joinNumbers =
+Array.isArray(playerData.luckyNumbers) &&
+playerData.luckyNumbers.length > 0
+? playerData.luckyNumbers
+: selectedNumbers;
 
 if(!joinNumbers.length){
 throw new Error("Your selected lucky numbers were not found. Please select again.");
-}
-
-const snap=await getDoc(doc(db,"rooms",code));
-
-if(!snap.exists()){
-await clearMyAssignment(code);
-throw new Error("Game room not found. The old assignment was cleared. Please search again.");
 }
 
 await workerCall("/game/join",{
@@ -686,12 +679,20 @@ luckyNumbers:joinNumbers
 });
 
 roomId=code;
+
+const snap=await getDoc(doc(db,"rooms",code));
+
+if(!snap.exists()){
+throw new Error("Game room not found.");
+}
+
 roomData=snap.data();
 
 nextGameHandled=false;
 autoStartDone=false;
 
 isHost=roomData.hostUid===user.uid;
+
 selectedNumbers=joinNumbers;
 
 updateSelection();
