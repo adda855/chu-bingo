@@ -1,4 +1,3 @@
-
 <!doctype html>
 <html lang="en">
 <head>
@@ -179,7 +178,9 @@ return e?.message||"Something went wrong.";
 
 async function workerCall(path,data){
 if(!user)throw new Error("Firebase login is not ready.");
+
 const token=await user.getIdToken(true);
+
 const response=await fetch(WORKER+path,{
 method:"POST",
 headers:{
@@ -188,11 +189,14 @@ headers:{
 },
 body:JSON.stringify(data)
 });
+
 let result={};
 try{result=await response.json()}catch{}
+
 if(!response.ok){
 throw new Error(result.message||result.error||"Game request failed.");
 }
+
 return result;
 }
 
@@ -201,16 +205,21 @@ return result;
 function updateSelection(){
 $("selectedCount").textContent="Selected: "+selectedNumbers.length;
 $("totalCost").textContent=(selectedNumbers.length*PRICE)+" ETB";
+
 document.querySelectorAll(".number").forEach(b=>{
-b.classList.toggle("selected",
-selectedNumbers.includes(Number(b.dataset.number)));
+b.classList.toggle(
+"selected",
+selectedNumbers.includes(Number(b.dataset.number))
+);
 });
 }
 
 function selectionAllowed(){
 if(searchStartedAt)return false;
 if(!roomId)return true;
-return selectionCountdownActive&&roomData&&roomHasEnded(roomData);
+
+return selectionCountdownActive&&
+roomData&&roomHasEnded(roomData);
 }
 
 function createNumberGrid(){
@@ -235,6 +244,7 @@ updateSelection();
 
 fragment.appendChild(b);
 }
+
 grid.appendChild(fragment);
 updateSelection();
 }
@@ -249,15 +259,19 @@ updateSelection();
 
 function assignmentRoomId(value){
 if(typeof value==="string")return value.trim();
+
 if(value&&typeof value==="object"){
 return String(value.roomId||value.roomID||value.id||"").trim();
 }
+
 return "";
 }
 
 function roomHasEnded(data){
 if(!data)return true;
+
 const status=String(data.status||"").toLowerCase();
+
 return data.gameWon===true||
 data.settled===true||
 ["ended","finished","complete","completed","settled",
@@ -300,18 +314,20 @@ const snap=await getDoc(lobbyRef());
 if(!snap.exists())return false;
 
 const data=snap.data();
+
 const assigned=assignmentRoomId(
 (data.assignments||{})[user.uid]
 );
+
 if(!assigned)return false;
 
 const roomSnap=await getDoc(doc(db,"rooms",assigned));
+
 if(!roomSnap.exists()){
 await clearMyAssignment(assigned);
 return false;
 }
 
-/* Never reopen a finished game */
 if(roomHasEnded(roomSnap.data())){
 await clearMyAssignment(assigned);
 return false;
@@ -320,6 +336,7 @@ return false;
 const playerSnap=await getDoc(
 doc(db,"rooms",assigned,"players",user.uid)
 );
+
 if(!playerSnap.exists()){
 await clearMyAssignment(assigned);
 return false;
@@ -330,6 +347,7 @@ return await openAlreadyJoinedRoom(assigned,playerSnap.data());
 
 async function openAlreadyJoinedRoom(code,playerData){
 const snap=await getDoc(doc(db,"rooms",code));
+
 if(!snap.exists()||roomHasEnded(snap.data()))return false;
 
 roomId=code;
@@ -341,6 +359,7 @@ selectedNumbers=Array.isArray(playerData.luckyNumbers)
 ?playerData.luckyNumbers:[...selectedNumbers];
 
 updateSelection();
+
 isHost=roomData.hostUid===user.uid;
 
 $("entryPanel").classList.add("hidden");
@@ -364,8 +383,10 @@ if(matchUnsub){
 matchUnsub();
 matchUnsub=null;
 }
+
 searchStartedAt=0;
 setSearchControls(false);
+
 $("matchStatus").textContent=message;
 $("matchCountdown").textContent="READY";
 }
@@ -374,12 +395,13 @@ $("matchCountdown").textContent="READY";
 
 async function findMatch(){
 if(!user)return;
+
 if(!selectedNumbers.length){
 $("matchStatus").textContent="Select at least one number.";
 return;
 }
-if(roomId)return;
-if(searchStartedAt)return;
+
+if(roomId||searchStartedAt)return;
 
 selectionCountdownActive=false;
 autoNextEnabled=true;
@@ -387,16 +409,19 @@ autoNextEnabled=true;
 $("entryStatus").textContent="Searching for players...";
 $("matchStatus").textContent="Looking for at least two players...";
 $("matchCountdown").textContent="SEARCHING";
+
 setSearchControls(true);
 searchStartedAt=Date.now();
 
 try{
 const already=await checkExistingAssignment();
+
 if(already)return;
 
 await runTransaction(db,async tx=>{
 const snap=await tx.get(lobbyRef());
 const data=snap.exists()?snap.data():{};
+
 let queue=Array.isArray(data.queue)?data.queue:[];
 
 queue=queue.filter(x=>
@@ -429,6 +454,7 @@ stopSearch("Matchmaking error: "+friendlyError(e));
 
 async function formMatchIfReady(){
 if(matchBusy||!user)return;
+
 matchBusy=true;
 
 try{
@@ -437,6 +463,7 @@ const snap=await tx.get(lobbyRef());
 if(!snap.exists())return;
 
 const data=snap.data();
+
 let queue=Array.isArray(data.queue)?data.queue:[];
 const assignments={...(data.assignments||{})};
 
@@ -447,7 +474,9 @@ Date.now()-Number(x.createdAt||0)<10*60*1000
 const waiting=queue.filter(x=>!assignments[x.uid]);
 
 if(waiting.length<MIN_PLAYERS){
-tx.set(lobbyRef(),{queue,assignments,updatedAt:Date.now()},{merge:true});
+tx.set(lobbyRef(),{
+queue,assignments,updatedAt:Date.now()
+},{merge:true});
 return;
 }
 
@@ -491,6 +520,7 @@ assignments,
 updatedAt:Date.now()
 },{merge:true});
 });
+
 }catch(e){
 console.error("Matchmaking:",e);
 }finally{
@@ -505,25 +535,38 @@ if(matchUnsub)matchUnsub();
 
 matchUnsub=onSnapshot(lobbyRef(),async snap=>{
 if(!snap.exists())return;
+
 const data=snap.data();
+
 const assigned=assignmentRoomId(
 (data.assignments||{})[user.uid]
 );
 
 if(assigned&&!roomId&&!assignedRoomBusy){
 try{
+const roomSnap=await getDoc(doc(db,"rooms",assigned));
+
+if(!roomSnap.exists()||roomHasEnded(roomSnap.data())){
+await clearMyAssignment(assigned);
+$("matchStatus").textContent="Preparing a fresh match...";
+return;
+}
+
 const playerSnap=await getDoc(
 doc(db,"rooms",assigned,"players",user.uid)
 );
+
 if(playerSnap.exists()){
 await completeMatchJoin(assigned,playerSnap.data());
 }else{
 await clearMyAssignment(assigned);
 $("matchStatus").textContent="Old assignment cleared. Please try again.";
 }
+
 }catch(e){
 $("matchStatus").textContent=friendlyError(e);
 }
+
 return;
 }
 
@@ -535,6 +578,7 @@ await formMatchIfReady();
 
 async function completeMatchJoin(code,playerData){
 if(roomId||assignedRoomBusy)return;
+
 assignedRoomBusy=true;
 
 try{
@@ -552,10 +596,12 @@ luckyNumbers:joinNumbers
 });
 
 const snap=await getDoc(doc(db,"rooms",code));
+
 if(!snap.exists())throw new Error("Game room not found.");
 
 roomId=code;
 roomData=snap.data();
+
 nextGameHandled=false;
 autoStartDone=false;
 
@@ -565,12 +611,15 @@ $("status").textContent="Waiting for game...";
 $("players").innerHTML="";
 
 isHost=roomData.hostUid===user.uid;
+
 selectedNumbers=[...joinNumbers];
 updateSelection();
 
 stopSearch("Game found. Joining...");
+
 $("entryPanel").classList.add("hidden");
 $("roomPanel").classList.remove("hidden");
+
 $("roleLabel").textContent=isHost?"You are the host.":"You are a player.";
 
 listenRoom();
@@ -588,10 +637,12 @@ assignedRoomBusy=false;
 function renderHistory(numbers){
 const history=$("history");
 history.innerHTML="";
+
 if(!numbers.length){
 history.textContent="No numbers called yet";
 return;
 }
+
 numbers.forEach(n=>{
 const span=document.createElement("span");
 span.textContent=n;
@@ -622,6 +673,7 @@ bingo.appendChild(heading);
 
 const grid=document.createElement("div");
 grid.className="card-grid";
+
 const nums=Array.isArray(p.card)?p.card:[];
 
 const called=new Set(
@@ -640,6 +692,7 @@ cell.textContent="FREE";
 cell.textContent=n;
 if(called.has(n))cell.classList.add("marked");
 }
+
 grid.appendChild(cell);
 });
 
@@ -658,10 +711,13 @@ const expected=Math.max(
 MIN_PLAYERS,
 Number(roomData.expectedPlayerCount)||MIN_PLAYERS
 );
+
 const joined=playerDocs.filter(p=>p.joined===true).length;
+
 if(joined<expected)return;
 
 autoStartBusy=true;
+
 try{
 await workerCall("/game/start",{roomId});
 autoStartDone=true;
@@ -678,8 +734,11 @@ function listenRoom(){
 if(roomUnsub)roomUnsub();
 if(playerUnsub)playerUnsub();
 
-roomUnsub=onSnapshot(doc(db,"rooms",roomId),snap=>{
-if(!snap.exists())return;
+const listeningRoom=roomId;
+
+roomUnsub=onSnapshot(doc(db,"rooms",listeningRoom),snap=>{
+if(!snap.exists()||roomId!==listeningRoom)return;
+
 roomData=snap.data();
 
 if(roomHasEnded(roomData)){
@@ -700,9 +759,12 @@ checkAutoStart();
 });
 
 playerUnsub=onSnapshot(
-collection(db,"rooms",roomId,"players"),
+collection(db,"rooms",listeningRoom,"players"),
 snap=>{
+if(roomId!==listeningRoom)return;
+
 playerDocs=snap.docs.map(d=>({id:d.id,...d.data()}));
+
 renderPlayers();
 checkAutoStart();
 });
@@ -727,6 +789,7 @@ if(!isHost||!roomId||!roomData||
 roomData.status!=="playing"||autoCallBusy)return;
 
 autoCallBusy=true;
+
 try{
 await workerCall("/game/call",{roomId});
 }catch(e){
@@ -744,23 +807,25 @@ if(nextGameTimer){
 clearInterval(nextGameTimer);
 nextGameTimer=null;
 }
+
 nextGameAt=0;
 nextGameRoomId=null;
 selectionCountdownActive=false;
+
 $("clearNumbers").disabled=searchStartedAt>0;
 }
 
 function startNextGameCountdown(){
 if(!roomId||nextGameHandled||!autoNextEnabled||!user)return;
 
-/* Do not restart an active countdown on every Firestore update */
 if(nextGameTimer&&nextGameRoomId===roomId)return;
 
 const finishedRoom=roomId;
 const key="chuNextGame_40s_v3_"+user.uid+"_"+finishedRoom;
 
 let saved=Number(localStorage.getItem(key)||0);
-if(!saved||saved<=Date.now()){
+
+if(!saved){
 saved=Date.now()+NEXT_GAME_MS;
 localStorage.setItem(key,String(saved));
 }
@@ -769,7 +834,6 @@ nextGameAt=saved;
 nextGameRoomId=finishedRoom;
 selectionCountdownActive=true;
 
-/* Clear previous game's selections and hide its screen */
 selectedNumbers=[];
 updateSelection();
 
@@ -777,7 +841,7 @@ $("roomPanel").classList.add("hidden");
 $("entryPanel").classList.remove("hidden");
 
 $("matchStatus").textContent=
-"Choose your lucky numbers. New matchmaking starts when the countdown ends.";
+"Choose your lucky numbers. New matchmaking starts automatically when the countdown ends.";
 
 $("startSearch").disabled=true;
 $("clearNumbers").disabled=false;
@@ -800,15 +864,17 @@ beginNextGameSearch(finishedRoom);
 };
 
 update();
+
 if(selectionCountdownActive&&nextGameRoomId===finishedRoom){
 nextGameTimer=setInterval(update,250);
 }
 }
 
-/* START NEW MATCH AFTER SELECTION */
+/* AUTOMATIC NEXT MATCHMAKING */
 
 async function beginNextGameSearch(finishedRoom){
 if(nextGameHandled||!autoNextEnabled||!user)return;
+
 if(roomId!==finishedRoom||nextGameRoomId!==finishedRoom)return;
 
 nextGameHandled=true;
@@ -821,7 +887,9 @@ nextGameTimer=null;
 
 $("startSearch").disabled=false;
 $("clearNumbers").disabled=false;
-$("matchStatus").textContent="Starting new matchmaking...";
+
+$("matchStatus").textContent="Starting new matchmaking automatically...";
+$("matchCountdown").textContent="SEARCHING";
 
 try{
 stopAutoCall();
@@ -830,12 +898,19 @@ if(roomUnsub){
 roomUnsub();
 roomUnsub=null;
 }
+
 if(playerUnsub){
 playerUnsub();
 playerUnsub=null;
 }
 
+if(matchUnsub){
+matchUnsub();
+matchUnsub=null;
+}
+
 const oldRoom=roomId;
+
 roomId=null;
 roomData=null;
 playerDocs=[];
@@ -869,12 +944,17 @@ return;
 }
 
 nextGameHandled=false;
+
+/* THIS STARTS THE NEXT SEARCH WITHOUT BUTTON PRESS */
 await findMatch();
 
 }catch(e){
 nextGameHandled=false;
+
 $("matchStatus").textContent=
 "Next game search failed: "+friendlyError(e);
+
+$("matchCountdown").textContent="READY";
 }
 }
 
@@ -895,6 +975,7 @@ const old=roomId;
 
 if(roomUnsub){roomUnsub();roomUnsub=null;}
 if(playerUnsub){playerUnsub();playerUnsub=null;}
+if(matchUnsub){matchUnsub();matchUnsub=null;}
 
 roomId=null;
 roomData=null;
@@ -918,6 +999,7 @@ $("startSearch").onclick=findMatch;
 
 $("cancelSearch").onclick=async()=>{
 stopSearch("Search cancelled.");
+
 try{
 await clearMyAssignment();
 }catch(e){
@@ -929,7 +1011,9 @@ $("leaveBtn").onclick=leaveGame;
 
 $("callBtn").onclick=async()=>{
 if(!isHost||!roomId)return;
+
 $("callBtn").disabled=true;
+
 try{
 await workerCall("/game/call",{roomId});
 }catch(e){
@@ -949,8 +1033,10 @@ user=current;
 autoNextEnabled=true;
 
 $("entryStatus").textContent="Connected. Ready to play.";
+
 try{
 const already=await checkExistingAssignment();
+
 if(!already){
 $("entryStatus").textContent="Connected. Ready to play.";
 }
