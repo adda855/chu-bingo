@@ -24,6 +24,8 @@ button:disabled{opacity:.45}
 .number-grid{display:grid;grid-template-columns:repeat(10,minmax(0,1fr));gap:5px;margin:12px 0}
 .number{padding:9px 2px;background:#fff;color:#17204c;border-radius:6px;font-size:14px;font-weight:bold;min-width:0;margin:0}
 .number.selected{background:#19c96b;color:white;outline:2px solid #fff}
+.number-grid{position:relative;z-index:2;touch-action:manipulation}
+.number-grid .number{position:relative;z-index:3;pointer-events:auto;cursor:pointer;-webkit-tap-highlight-color:transparent}
 .players{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:12px}
 .player{background:#202968;padding:12px;border-radius:12px;min-width:0}
 .bingo-card{background:#151e52;border:1px solid #6373c2;border-radius:10px;padding:9px;margin-top:12px}
@@ -127,9 +129,10 @@ function updateSelection(){
  $("totalCost").textContent=(selectedNumbers.length*PRICE)+" ETB";
  document.querySelectorAll(".number").forEach(b=>{
   b.classList.toggle("selected",selectedNumbers.includes(Number(b.dataset.number)));
-  // Keep number buttons available once a name is entered. If the mobile
-  // keyboard did not fire an input event, the first number tap starts selection.
-  b.disabled=!$("playerName").value.trim()||!!matchTimer||!!searchStartedAt||!!roomId;
+  // Do not disable the lucky-number grid while the player is entering a name
+  // or choosing numbers. This avoids Android/mobile input-event timing issues.
+  // The click handler below still prevents changes after matchmaking begins.
+  b.disabled=!!roomId;
  });
  $("clearNumbers").disabled=!selectionOpen||selectedNumbers.length===0;
 }
