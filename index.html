@@ -453,80 +453,87 @@ stopSearch("Matchmaking error: "+friendlyError(e));
 /* CREATE MATCH */
 
 async function formMatchIfReady(){
-if(matchBusy||!user)return;
+  if(matchBusy || !user) return;
 
-matchBusy=true;
+  matchBusy = true;
 
-try{
-await runTransaction(db,async tx=>{
-const snap=await tx.get(lobbyRef());
-if(!snap.exists())return;
+  try{
+    await runTransaction(db, async tx => {
+      const snap = await tx.get(lobbyRef());
+      if(!snap.exists()) return;
 
-const data=snap.data();
+      const data = snap.data();
+      const originalQueue = Array.isArray(data.queue) ? data.queue : [];
+      const assignments = {...(data.assignments || {})};
 
-let queue=Array.isArray(data.queue)?data.queue:[];
-const assignments={...(data.assignments||{})};
+      const now = Date.now();
 
-queue=queue.filter(x=>
-Date.now()-Number(x.createdAt||0)<10*60*1000
-);
+      const queue = originalQueue.filter(p =>
+        p.uid &&
+        now - Number(p.createdAt || 0) < 10 * 60 * 1000
+      );
 
-const waiting=queue.filter(x=>!assignments[x.uid]);
+      const waiting = queue.filter(p => !assignments[p.uid]);
 
-if(waiting.length<MIN_PLAYERS){
-tx.set(lobbyRef(),{
-queue,assignments,updatedAt:Date.now()
-},{merge:true});
-return;
+      // Do not rewrite the database when nobody can be matched.
+      if(waiting.length < MIN_PLAYERS){
+        if(queue.length !== originalQueue.length){
+          tx.set(lobbyRef(), {
+            queue,
+            updatedAt: now
+          }, {merge:true});
+        }
+        return;
+      }
+
+      const group = waiting.slice(0, MAX_PLAYERS);
+      const newRoom = doc(collection(db, "rooms"));
+      const ids = group.map(p => p.uid);
+
+      group.forEach(p => {
+        assignments[p.uid] = {roomId:newRoom.id};
+      });
+
+      tx.set(newRoom, {
+        roomId:newRoom.id,
+        status:"waiting",
+        hostUid:group[0].uid,
+        expectedPlayerCount:group.length,
+        playerUids:ids,
+        calledNumbers:[],
+        currentNumber:null,
+        createdAt:now,
+        gameWon:false,
+        settled:false
+      });
+
+      group.forEach(p => {
+        tx.set(doc(db,"rooms",newRoom.id,"players",p.uid), {
+          uid:p.uid,
+          name:p.name,
+          luckyNumbers:p.luckyNumbers,
+          joined:false,
+          joinedAt:now
+        });
+      });
+
+      const used = new Set(ids);
+      const remainingQueue = queue.filter(p => !used.has(p.uid));
+
+      tx.set(lobbyRef(), {
+        queue:remainingQueue,
+        assignments,
+        updatedAt:now
+      }, {merge:true});
+    });
+
+  }catch(e){
+    console.error("Matchmaking transaction:",e);
+  }finally{
+    matchBusy = false;
+  }
 }
 
-const group=waiting.slice(0,MAX_PLAYERS);
-const newRoom=doc(collection(db,"rooms"));
-const ids=group.map(x=>x.uid);
-
-group.forEach(p=>{
-assignments[p.uid]={roomId:newRoom.id};
-});
-
-tx.set(newRoom,{
-roomId:newRoom.id,
-status:"waiting",
-hostUid:group[0].uid,
-expectedPlayerCount:group.length,
-playerUids:ids,
-calledNumbers:[],
-currentNumber:null,
-createdAt:Date.now(),
-gameWon:false,
-settled:false
-});
-
-group.forEach(p=>{
-tx.set(doc(db,"rooms",newRoom.id,"players",p.uid),{
-uid:p.uid,
-name:p.name,
-luckyNumbers:p.luckyNumbers,
-joined:false,
-joinedAt:Date.now()
-});
-});
-
-const used=new Set(ids);
-queue=queue.filter(x=>!used.has(x.uid));
-
-tx.set(lobbyRef(),{
-queue,
-assignments,
-updatedAt:Date.now()
-},{merge:true});
-});
-
-}catch(e){
-console.error("Matchmaking:",e);
-}finally{
-matchBusy=false;
-}
-}
 
 /* WATCH MATCH */
 
