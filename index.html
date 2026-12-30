@@ -1,3 +1,4 @@
+
 <!doctype html>
 <html lang="en">
 <head>
@@ -30,66 +31,98 @@ button:disabled{opacity:.45}
 .bingo-card h4{margin:4px 0 9px;color:#ffd32a}
 .card-grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px}
 .cell{background:white;color:#111;aspect-ratio:1;min-width:0;display:flex;align-items:center;justify-content:center;border-radius:5px;font-weight:bold;font-size:clamp(12px,3vw,17px)}
-.head{background:#ffd32a}.marked{background:#20d46b;color:white}.free{background:#ff8c00;color:white}
+.head{background:#ffd32a}
+.marked{background:#20d46b;color:white}
+.free{background:#ff8c00;color:white}
 .history{display:flex;gap:5px;flex-wrap:wrap;justify-content:center}
 .history span{background:#333b78;padding:6px 8px;border-radius:6px}
 .big{font-size:48px;font-weight:bold}
-@media(max-width:450px){.number-grid{grid-template-columns:repeat(5,minmax(0,1fr))}.number{padding:11px 2px}.wrap{padding:8px}.panel{padding:11px}}
+@media(max-width:450px){
+ .number-grid{grid-template-columns:repeat(5,minmax(0,1fr))}
+ .number{padding:11px 2px}
+ .wrap{padding:8px}
+ .panel{padding:11px}
+}
 .support-fab{position:fixed;right:12px;bottom:12px;z-index:9999;background:#ffd32a;color:#111;border-radius:24px;padding:12px 16px;font-weight:bold;text-decoration:none;box-shadow:0 3px 12px #0008}
-
 </style>
 </head>
 <body>
+
 <header>🎱 CHU BINGO — LIVE MULTIPLAYER</header>
+
 <main class="wrap">
+
 <section class="panel" id="entryPanel">
 <button class="secondary" onclick="location.href='wallet.html'">💳 Wallet</button>
+
 <h2>Play CHU Bingo</h2>
-<p class="small">Find players automatically. No room codes to enter or share. Enter your name and choose your lucky numbers.</p>
+<p class="small">Enter your name. You have 40 seconds to choose your lucky numbers. No room codes are needed.</p>
+
 <input id="playerName" maxlength="30" placeholder="Enter your player name">
+
 <div class="selection-summary">
 <h3>🎯 Choose Your Lucky Numbers</h3>
-<p class="small">Select numbers from 1 to 500. Tap again to remove a selection.</p>
+<p class="small">Your 40-second selection period starts when you enter your name. Tap a number to select it. Tap again to remove it.</p>
 <div id="selectedCount">Selected: 0</div>
 <div id="totalCost" style="font-size:27px;color:#ffd32a;font-weight:bold">0 ETB</div>
-<p class="small">20 ETB per selected number. No charge while waiting.</p>
-<button class="secondary" id="clearNumbers">Clear Selection</button>
+<p class="small">20 ETB per selected number. The displayed total is not a confirmed payment.</p>
+<button class="secondary" id="clearNumbers" disabled>Clear Selection</button>
 </div>
+
 <div id="numberGrid" class="number-grid"></div>
+
 <div class="match-box">
-<h3>⚡ Automatic Matchmaking</h3>
-<p class="small">The system waits 40 seconds, then matches available players. At least two players are required.</p>
-<div id="matchStatus" class="status">Enter your name and select lucky numbers to begin.</div>
+<h3>⏱️ Number Selection Countdown</h3>
+<p id="selectionMessage" class="small">Enter your name to start the 40-second selection period.</p>
 <div id="matchCountdown" class="match-time">40</div>
+
+<h3>⚡ Automatic Matchmaking</h3>
+<p class="small">After selection closes, the system automatically searches for players. At least two players are required.</p>
+<div id="matchStatus" class="status">Enter your name to begin.</div>
 <button id="cancelSearch" class="danger hidden">Cancel Search</button>
 </div>
+
 <div id="entryStatus" class="status">Connecting to Firebase...</div>
 </section>
 
 <section class="panel hidden" id="roomPanel">
 <h2>🎱 Your Bingo Game</h2>
 <div id="roleLabel" class="small"></div>
+
 <div>
 <button id="callBtn" disabled>📢 Call Number</button>
 <button id="leaveBtn" class="danger">Leave Game</button>
 <button class="secondary" onclick="location.href='wallet.html'">💳 Wallet</button>
 </div>
+
 <div class="panel">
-<div>CURRENT CALL</div><div id="currentCall" class="big">---</div>
+<div>CURRENT CALL</div>
+<div id="currentCall" class="big">---</div>
 <div id="status" class="status">Waiting for game...</div>
 </div>
-<div class="panel"><b>Called Numbers</b><div id="history" class="history">No numbers called yet</div></div>
+
+<div class="panel">
+<b>Called Numbers</b>
+<div id="history" class="history">No numbers called yet</div>
+</div>
+
 <h2>Players and Bingo Cards</h2>
 <div id="players" class="players"></div>
 <p class="small">15% commission goes to CHU Bingo. 85% goes to the verified winner.</p>
 </section>
+
 </main>
+
 <a class="support-fab" href="tel:+251900676466" aria-label="Call CHU Bingo customer support">☎ Support</a>
 
 <script type="module">
 import {initializeApp} from "https://www.gstatic.com/firebasejs/12.19.0/firebase-app.js";
-import {getAuth,signInAnonymously,onAuthStateChanged} from "https://www.gstatic.com/firebasejs/12.19.0/firebase-auth.js";
-import {getFirestore,doc,getDoc,onSnapshot,collection,runTransaction} from "https://www.gstatic.com/firebasejs/12.19.0/firebase-firestore.js";
+import {
+ getAuth,signInAnonymously,onAuthStateChanged
+} from "https://www.gstatic.com/firebasejs/12.19.0/firebase-auth.js";
+import {
+ getFirestore,doc,getDoc,onSnapshot,collection,runTransaction
+} from "https://www.gstatic.com/firebasejs/12.19.0/firebase-firestore.js";
 
 const firebaseConfig={
  apiKey:"AIzaSyD42JZbRUjqVw0sqEO5aVA3HSdNQliB58o",
@@ -100,342 +133,1087 @@ const firebaseConfig={
  appId:"1:420369208507:web:482edd0a65c65d06b6859e",
  measurementId:"G-VCZR013WT4"
 };
-const app=initializeApp(firebaseConfig),auth=getAuth(app),db=getFirestore(app);
+
+const app=initializeApp(firebaseConfig);
+const auth=getAuth(app);
+const db=getFirestore(app);
 const $=id=>document.getElementById(id);
+
 const WORKER="https://chu-bingo-bot.bobitesfaye600.workers.dev";
-const PRICE=20,WAIT=40000,MAX_PLAYERS=500;
-let user=null,selectedNumbers=[],roomId=null,roomData=null,playerDocs=[];
-let isHost=false,roomUnsub=null,playerUnsub=null,matchUnsub=null;
-let matchTimer=null,autoCallTimer=null,matchBusy=false,settleBusy=false;
-let autoCallBusy=false,assignedRoomBusy=false,autoStartBusy=false,autoStartDone=false;
+const PRICE=20;
+const WAIT=40000;
+const MAX_PLAYERS=500;
+
+let user=null;
+let selectedNumbers=[];
+let roomId=null;
+let roomData=null;
+let playerDocs=[];
+
+let isHost=false;
+let roomUnsub=null;
+let playerUnsub=null;
+let matchUnsub=null;
+
+let matchTimer=null;
+let selectionTimer=null;
+let autoCallTimer=null;
+
+let matchBusy=false;
+let settleBusy=false;
+let autoCallBusy=false;
+let assignedRoomBusy=false;
+let autoStartBusy=false;
+let autoStartDone=false;
+
 let searchStartedAt=0;
+let selectionStarted=false;
+let selectionClosed=true;
 
 const lobbyRef=()=>doc(db,"matchmaking","global");
 const roomRef=()=>doc(db,"rooms",roomId);
-function name(){return $("playerName").value.trim().slice(0,30)||"Player"}
-function friendlyError(e){return e?.message||"Something went wrong. Please try again."}
+
+function name(){
+ return $("playerName").value.trim().slice(0,30)||"Player";
+}
+
+function friendlyError(e){
+ return e?.message||"Something went wrong. Please try again.";
+}
+
 async function workerCall(path,data){
  if(!user)throw new Error("Firebase login is not ready.");
+
  const token=await user.getIdToken(true);
- const response=await fetch(WORKER+path,{method:"POST",headers:{"Authorization":"Bearer "+token,"Content-Type":"application/json"},body:JSON.stringify(data)});
- let result={};try{result=await response.json()}catch{}
- if(!response.ok)throw new Error(result.message||result.error||"Game request failed.");
+
+ const response=await fetch(WORKER+path,{
+  method:"POST",
+  headers:{
+   "Authorization":"Bearer "+token,
+   "Content-Type":"application/json"
+  },
+  body:JSON.stringify(data)
+ });
+
+ let result={};
+ try{result=await response.json()}catch{}
+
+ if(!response.ok){
+  throw new Error(result.message||result.error||"Game request failed.");
+ }
+
  return result;
 }
+
+/* NUMBER SELECTION */
+
 function updateSelection(){
  $("selectedCount").textContent="Selected: "+selectedNumbers.length;
  $("totalCost").textContent=(selectedNumbers.length*PRICE)+" ETB";
- document.querySelectorAll(".number").forEach(b=>b.classList.toggle("selected",selectedNumbers.includes(Number(b.dataset.number))));
-}
-function createNumberGrid(){
- const grid=$("numberGrid"),fragment=document.createDocumentFragment();
- for(let n=1;n<=500;n++){
-  const b=document.createElement("button");b.className="number";b.textContent=n;b.dataset.number=n;
-  b.addEventListener("click",()=>{
-   if(matchTimer||searchStartedAt||roomId)return;
-   selectedNumbers=selectedNumbers.includes(n)?selectedNumbers.filter(x=>x!==n):[...selectedNumbers,n].sort((a,b)=>a-b);
-   updateSelection();maybeAutoSearch();
-  });fragment.appendChild(b);
- }
- grid.appendChild(fragment);updateSelection();
-}
-$("clearNumbers").addEventListener("click",()=>{if(matchTimer||searchStartedAt||roomId)return;selectedNumbers=[];updateSelection()});
-function setSearchControls(active){$("cancelSearch").classList.toggle("hidden",!active);$("clearNumbers").disabled=active}
-function stopSearch(text){
- if(matchTimer){clearInterval(matchTimer);matchTimer=null}
- if(matchUnsub){matchUnsub();matchUnsub=null}
- searchStartedAt=0;setSearchControls(false);
- $("matchStatus").textContent=text;$("matchCountdown").textContent="40";
-}
-function maybeAutoSearch(){
- if(!user||matchTimer||searchStartedAt||roomId)return;
- if(!$("playerName").value.trim()){$("matchStatus").textContent="Enter your player name first.";return}
- if(!selectedNumbers.length){$("matchStatus").textContent="Select at least one lucky number.";return}
- findMatch();
-}
-$("playerName").addEventListener("input",()=>{if(!matchTimer&&!searchStartedAt)maybeAutoSearch()});
 
-function assignedRoomCode(value){
-   return typeof value==="string"?value:(value&&typeof value.roomId==="string"?value.roomId:null);
-  }
-  function roomIsWaiting(data){
-   return !!data && data.gameStarted!==true && data.gameWon!==true && data.settled!==true &&
-    data.status!=="finished" && data.status!=="completed" && data.status!=="settled" &&
-    data.status!=="cancelled" && data.status!=="canceled" &&
-    (!data.status || data.status==="waiting");
-  }
-  async function clearMyAssignment(expectedRoomId){
-   await runTransaction(db,async tx=>{
-    const snap=await tx.get(lobbyRef());if(!snap.exists())return;
-    const data=snap.data(),assignments={...(data.assignments||{})};
-    if(assignedRoomCode(assignments[user.uid])===expectedRoomId)delete assignments[user.uid];
-    tx.set(lobbyRef(),{assignments,updatedAt:Date.now()},{merge:true});
-   });
-  }
-  async function requeueAfterClosedAssignment(chosen){
-   await runTransaction(db,async tx=>{
-    const snap=await tx.get(lobbyRef()),data=snap.exists()?snap.data():{queue:[],assignments:{}};
-    const assignments={...(data.assignments||{})};delete assignments[user.uid];
-    const queue=(data.queue||[]).filter(x=>Date.now()-Number(x.joinedAt||0)<600000&&x.uid!==user.uid);
-    if(queue.length>=MAX_PLAYERS)throw new Error("The matchmaking queue is full.");
-    queue.push({uid:user.uid,name:name(),luckyNumbers:chosen,joinedAt:Date.now()});
-    tx.set(lobbyRef(),{queue,assignments,updatedAt:Date.now()},{merge:true});
-   });
-  }
-  async function handleAssignedRoom(assignment,chosen){
-   const code=assignedRoomCode(assignment);
-   if(!code)throw new Error("Your game assignment is incomplete. Please cancel and search again.");
-   const snap=await getDoc(doc(db,"rooms",code));
-   if(!snap.exists()||!roomIsWaiting(snap.data())){
-    await requeueAfterClosedAssignment(chosen);
-    $("matchStatus").textContent="Previous game closed. Searching for a NEW match...";
-    assignedRoomBusy=false;
+ document.querySelectorAll(".number").forEach(b=>{
+  b.classList.toggle(
+   "selected",
+   selectedNumbers.includes(Number(b.dataset.number))
+  );
+  b.disabled=selectionClosed;
+ });
+
+ $("clearNumbers").disabled=selectionClosed||searchStartedAt>0;
+}
+
+function createNumberGrid(){
+ const grid=$("numberGrid");
+ const fragment=document.createDocumentFragment();
+
+ for(let n=1;n<=500;n++){
+  const b=document.createElement("button");
+
+  b.className="number";
+  b.textContent=n;
+  b.dataset.number=n;
+  b.disabled=true;
+
+  b.addEventListener("click",()=>{
+   if(selectionClosed||roomId||searchStarted)return;
+
+   if(selectedNumbers.includes(n)){
+    selectedNumbers=selectedNumbers.filter(x=>x!==n);
+   }else{
+    selectedNumbers=[...selectedNumbers,n].sort((a,b)=>a-b);
+   }
+
+   updateSelection();
+  });
+
+  fragment.appendChild(b);
+ }
+
+ grid.appendChild(fragment);
+ updateSelection();
+}
+
+$("clearNumbers").addEventListener("click",()=>{
+ if(selectionClosed||roomId||searchStartedAt)return;
+
+ selectedNumbers=[];
+ updateSelection();
+});
+
+function startSelectionPeriod(){
+ if(selectionStarted||selectionClosed||roomId)return;
+ if(!$("playerName").value.trim())return;
+
+ selectionStarted=true;
+ selectionClosed=false;
+
+ let remaining=40;
+
+ $("selectionMessage").textContent=
+  "Selection is open. Choose your lucky numbers before time runs out.";
+
+ $("matchStatus").textContent="Number selection is open.";
+ $("matchCountdown").textContent=remaining;
+
+ updateSelection();
+
+ selectionTimer=setInterval(()=>{
+  remaining=Math.max(0,remaining-1);
+  $("matchCountdown").textContent=remaining;
+
+  if(remaining===0){
+   clearInterval(selectionTimer);
+   selectionTimer=null;
+
+   selectionClosed=true;
+   updateSelection();
+
+   $("selectionMessage").textContent=
+    "Selection time finished. Your numbers are now locked.";
+
+   if(selectedNumbers.length===0){
+    $("matchStatus").textContent=
+     "No numbers selected. Refresh the page to try again.";
     return;
    }
-   const playerSnap=await getDoc(doc(db,"rooms",code,"players",user.uid));
-   if(playerSnap.exists()){
-    const opened=await openAlreadyJoinedRoom(code,playerSnap.data());
-    if(opened)return;
+
+   $("matchStatus").textContent=
+    "Selection complete. Starting automatic matchmaking...";
+
+   if(user){
+    findMatch();
+   }else{
+    $("matchStatus").textContent=
+     "Selection complete. Waiting for Firebase connection...";
    }
-   await completeMatchJoin(code);
   }
-  async function openAlreadyJoinedRoom(code,playerData){
+ },1000);
+}
+
+$("playerName").addEventListener("input",()=>{
+ if($("playerName").value.trim()&&!selectionStarted){
+  startSelectionPeriod();
+ }
+});
+
+/* MATCHMAKING AND OLD-GAME PROTECTION */
+
+function setSearchControls(active){
+ $("cancelSearch").classList.toggle("hidden",!active);
+ $("clearNumbers").disabled=active||!selectionClosed;
+}
+
+function stopSearch(message){
+ if(matchTimer){
+  clearInterval(matchTimer);
+  matchTimer=null;
+ }
+
+ if(matchUnsub){
+  matchUnsub();
+  matchUnsub=null;
+ }
+
+ searchStartedAt=0;
+ setSearchControls(false);
+ $("matchStatus").textContent=message;
+}
+
+function assignedRoomCode(value){
+ return typeof value==="string"
+  ?value
+  :(value&&typeof value.roomId==="string"?value.roomId:null);
+}
+
+function roomIsWaiting(data){
+ return !!data &&
+  data.gameStarted!==true &&
+  data.gameWon!==true &&
+  data.settled!==true &&
+  data.status!=="finished" &&
+  data.status!=="completed" &&
+  data.status!=="settled" &&
+  data.status!=="cancelled" &&
+  data.status!=="canceled" &&
+  (!data.status||data.status==="waiting");
+}
+
+async function clearMyAssignment(expectedRoomId){
+ await runTransaction(db,async tx=>{
+  const snap=await tx.get(lobbyRef());
+  if(!snap.exists())return;
+
+  const data=snap.data();
+  const assignments={...(data.assignments||{})};
+
+  if(assignedRoomCode(assignments[user.uid])===expectedRoomId){
+   delete assignments[user.uid];
+  }
+
+  tx.set(
+   lobbyRef(),
+   {assignments,updatedAt:Date.now()},
+   {merge:true}
+  );
+ });
+}
+
+async function requeueAfterClosedAssignment(chosen){
+ await runTransaction(db,async tx=>{
+  const snap=await tx.get(lobbyRef());
+  const data=snap.exists()?snap.data():{queue:[],assignments:{}};
+
+  const assignments={...(data.assignments||{})};
+  delete assignments[user.uid];
+
+  const queue=(data.queue||[]).filter(x=>
+   Date.now()-Number(x.joinedAt||0)<600000&&
+   x.uid!==user.uid
+  );
+
+  if(queue.length>=MAX_PLAYERS){
+   throw new Error("The matchmaking queue is full.");
+  }
+
+  queue.push({
+   uid:user.uid,
+   name:name(),
+   luckyNumbers:chosen,
+   joinedAt:Date.now()
+  });
+
+  tx.set(
+   lobbyRef(),
+   {queue,assignments,updatedAt:Date.now()},
+   {merge:true}
+  );
+ });
+}
+
+async function handleAssignedRoom(assignment,chosen){
+ const code=assignedRoomCode(assignment);
+
+ if(!code){
+  throw new Error(
+   "Your game assignment is incomplete. Please cancel and search again."
+  );
+ }
+
+ const snap=await getDoc(doc(db,"rooms",code));
+
+ if(!snap.exists()||!roomIsWaiting(snap.data())){
+  await requeueAfterClosedAssignment(chosen);
+
+  $("matchStatus").textContent=
+   "Previous game closed. Searching for a NEW match...";
+
+  assignedRoomBusy=false;
+  return;
+ }
+
+ const playerSnap=await getDoc(
+  doc(db,"rooms",code,"players",user.uid)
+ );
+
+ if(playerSnap.exists()){
+  const opened=await openAlreadyJoinedRoom(code,playerSnap.data());
+  if(opened)return;
+ }
+
+ await completeMatchJoin(code);
+}
+
+async function openAlreadyJoinedRoom(code,playerData){
  roomId=code;
- selectedNumbers=Array.isArray(playerData.luckyNumbers)?playerData.luckyNumbers:[...selectedNumbers];
+
+ selectedNumbers=Array.isArray(playerData.luckyNumbers)
+  ?playerData.luckyNumbers
+  :[...selectedNumbers];
+
+ selectionClosed=true;
  updateSelection();
+
  const roomSnap=await getDoc(roomRef());
- if(!roomSnap.exists()){roomId=null;return false}
- roomData=roomSnap.data();isHost=roomData.hostUid===user.uid;
- $("entryPanel").classList.add("hidden");$("roomPanel").classList.remove("hidden");
- $("roleLabel").textContent=isHost?"You are the host. Waiting for every matched player to join.":"You joined the match. Waiting for all matched players.";
- $("status").textContent=roomData.gameStarted?"Reconnected to your existing game.":"Reconnected to your assigned game. No second entry request was made.";
+
+ if(!roomSnap.exists()){
+  roomId=null;
+  return false;
+ }
+
+ roomData=roomSnap.data();
+ isHost=roomData.hostUid===user.uid;
+
+ $("entryPanel").classList.add("hidden");
+ $("roomPanel").classList.remove("hidden");
+
+ $("roleLabel").textContent=isHost
+  ?"You are the host. Waiting for every matched player to join."
+  :"You joined the match. Waiting for all matched players.";
+
+ $("status").textContent=roomData.gameStarted
+  ?"Reconnected to your existing game."
+  :"Reconnected to your assigned game. No second entry request was made.";
+
  listenRoom();
  await clearMyAssignment(code);
  return true;
 }
+
 async function findMatch(){
  if(!user||matchTimer||searchStartedAt||roomId)return;
- if(!$("playerName").value.trim()){$("matchStatus").textContent="Enter your player name first.";return}
- if(!selectedNumbers.length){$("matchStatus").textContent="Please select at least one lucky number.";return}
- searchStartedAt=Date.now();const chosen=[...selectedNumbers];
- $("matchStatus").textContent="Checking your previous game assignment...";$("matchCountdown").textContent="40";setSearchControls(true);
+
+ if(!selectionClosed){
+  $("matchStatus").textContent=
+   "Please wait until the selection countdown finishes.";
+  return;
+ }
+
+ if(!$("playerName").value.trim()){
+  $("matchStatus").textContent="Enter your player name first.";
+  return;
+ }
+
+ if(!selectedNumbers.length){
+  $("matchStatus").textContent="Please select at least one lucky number.";
+  return;
+ }
+
+ searchStartedAt=Date.now();
+ const chosen=[...selectedNumbers];
+
+ $("matchStatus").textContent="Checking your previous game assignment...";
+ $("matchCountdown").textContent="40";
+ setSearchControls(true);
+
  try{
-  let existingAssignment=null,clearedStaleAssignment=false;
+  let existingAssignment=null;
+
   await runTransaction(db,async tx=>{
-   const snap=await tx.get(lobbyRef()),data=snap.exists()?snap.data():{queue:[],assignments:{}};
+   const snap=await tx.get(lobbyRef());
+   const data=snap.exists()?snap.data():{queue:[],assignments:{}};
+
    const assignments=data.assignments||{};
-   if(assignments[user.uid]){existingAssignment=assignments[user.uid];return}
-   // Remove this user's old queue entry before starting a genuinely new search.
-   const queue=(data.queue||[]).filter(x=>Date.now()-Number(x.joinedAt||0)<600000 && x.uid!==user.uid);
-   if(queue.length>=MAX_PLAYERS)throw new Error("The matchmaking queue is full.");
-   queue.push({uid:user.uid,name:name(),luckyNumbers:chosen,joinedAt:Date.now()});
-   tx.set(lobbyRef(),{queue,assignments,updatedAt:Date.now()},{merge:true});
+
+   if(assignments[user.uid]){
+    existingAssignment=assignments[user.uid];
+    return;
+   }
+
+   const queue=(data.queue||[]).filter(x=>
+    Date.now()-Number(x.joinedAt||0)<600000&&
+    x.uid!==user.uid
+   );
+
+   if(queue.length>=MAX_PLAYERS){
+    throw new Error("The matchmaking queue is full.");
+   }
+
+   queue.push({
+    uid:user.uid,
+    name:name(),
+    luckyNumbers:chosen,
+    joinedAt:Date.now()
+   });
+
+   tx.set(
+    lobbyRef(),
+    {queue,assignments,updatedAt:Date.now()},
+    {merge:true}
+   );
   });
-    if(existingAssignment){
-     const code=assignedRoomCode(existingAssignment);
-     if(!code)throw new Error("Your previous assignment is incomplete. Please contact CHU Bingo support.");
-     const roomSnap=await getDoc(doc(db,"rooms",code));
-     if(!roomSnap.exists()||!roomIsWaiting(roomSnap.data())){
-      await requeueAfterClosedAssignment(chosen);
-     }else{
-      const playerSnap=await getDoc(doc(db,"rooms",code,"players",user.uid));
-      if(playerSnap.exists()){
-       const opened=await openAlreadyJoinedRoom(code,playerSnap.data());
-       if(opened)return;
-      }else{
-       stopSearch("Your new match was assigned. Joining it...");
-       await completeMatchJoin(code);
-       return;
-      }
-     }
+
+  if(existingAssignment){
+   const code=assignedRoomCode(existingAssignment);
+
+   if(!code){
+    throw new Error(
+     "Your previous assignment is incomplete. Please contact CHU Bingo support."
+    );
+   }
+
+   const roomSnap=await getDoc(doc(db,"rooms",code));
+
+   if(!roomSnap.exists()||!roomIsWaiting(roomSnap.data())){
+    await requeueAfterClosedAssignment(chosen);
+   }else{
+    const playerSnap=await getDoc(
+     doc(db,"rooms",code,"players",user.uid)
+    );
+
+    if(playerSnap.exists()){
+     const opened=await openAlreadyJoinedRoom(code,playerSnap.data());
+     if(opened)return;
+    }else{
+     stopSearch("Your new match was assigned. Joining it...");
+     await completeMatchJoin(code);
+     return;
     }
-$("matchStatus").textContent="Searching for players automatically...";
-    matchUnsub=onSnapshot(lobbyRef(),snap=>{
-     if(!snap.exists())return;
-     const assigned=(snap.data().assignments||{})[user.uid];
-     if(assigned&&!assignedRoomBusy){
-      assignedRoomBusy=true;
-      handleAssignedRoom(assigned,chosen).catch(e=>{
-       $("matchStatus").textContent="Match join failed: "+friendlyError(e);
-       assignedRoomBusy=false;
-      });
-     }
+   }
+  }
+
+  $("matchStatus").textContent="Searching for players automatically...";
+
+  matchUnsub=onSnapshot(lobbyRef(),snap=>{
+   if(!snap.exists())return;
+
+   const assigned=(snap.data().assignments||{})[user.uid];
+
+   if(assigned&&!assignedRoomBusy){
+    assignedRoomBusy=true;
+
+    handleAssignedRoom(assigned,chosen).catch(e=>{
+     $("matchStatus").textContent=
+      "Match join failed: "+friendlyError(e);
+
+     assignedRoomBusy=false;
     });
+   }
+  });
+
   $("matchCountdown").textContent="40";
+
   matchTimer=setInterval(async()=>{
    try{
-    const snap=await getDoc(lobbyRef()),data=snap.exists()?snap.data():{},queue=data.queue||[];
+    const snap=await getDoc(lobbyRef());
+    const data=snap.exists()?snap.data():{};
+    const queue=data.queue||[];
+
     const mine=queue.find(x=>x.uid===user.uid);
-    if(!mine){if((data.assignments||{})[user.uid])return;stopSearch("Your queue entry expired. Please search again.");return}
-    const left=Math.max(0,Math.ceil((WAIT-(Date.now()-Number(mine.joinedAt||0)))/1000));
+
+    if(!mine){
+     if((data.assignments||{})[user.uid])return;
+
+     stopSearch("Your queue entry expired. Please search again.");
+     return;
+    }
+
+    const left=Math.max(
+     0,
+     Math.ceil(
+      (WAIT-(Date.now()-Number(mine.joinedAt||0)))/1000
+     )
+    );
+
     $("matchCountdown").textContent=left;
-    if(left===0&&!matchBusy){matchBusy=true;try{await formMatchIfReady()}finally{matchBusy=false}}
-   }catch(e){$("matchStatus").textContent="Matchmaking error: "+friendlyError(e)}
+
+    if(left===0&&!matchBusy){
+     matchBusy=true;
+
+     try{
+      await formMatchIfReady();
+     }finally{
+      matchBusy=false;
+     }
+    }
+   }catch(e){
+    $("matchStatus").textContent=
+     "Matchmaking error: "+friendlyError(e);
+   }
   },1000);
- }catch(e){stopSearch(friendlyError(e))}
+
+ }catch(e){
+  stopSearch(friendlyError(e));
+ }
 }
+
 async function cancelSearch(){
  if(!user||!searchStartedAt||roomId)return;
+
  try{
   await runTransaction(db,async tx=>{
-   const snap=await tx.get(lobbyRef());if(!snap.exists())return;
-   const data=snap.data(),assignments=data.assignments||{};
-   if(assignments[user.uid])throw new Error("A match has already been assigned. Please wait for it to open.");
-   tx.set(lobbyRef(),{queue:(data.queue||[]).filter(x=>x.uid!==user.uid),updatedAt:Date.now()},{merge:true});
+   const snap=await tx.get(lobbyRef());
+   if(!snap.exists())return;
+
+   const data=snap.data();
+   const assignments=data.assignments||{};
+
+   if(assignments[user.uid]){
+    throw new Error(
+     "A match has already been assigned. Please wait for it to open."
+    );
+   }
+
+   tx.set(
+    lobbyRef(),
+    {
+     queue:(data.queue||[]).filter(x=>x.uid!==user.uid),
+     updatedAt:Date.now()
+    },
+    {merge:true}
+   );
   });
-  stopSearch("Search cancelled. No entry fee was charged.");
- }catch(e){$("matchStatus").textContent=friendlyError(e)}
+
+  stopSearch("Search cancelled. No new entry payment was made.");
+ }catch(e){
+  $("matchStatus").textContent=friendlyError(e);
+ }
 }
+
 $("cancelSearch").addEventListener("click",cancelSearch);
 
 async function formMatchIfReady(){
  const alphabet="ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
- const newId=Array.from({length:6},()=>alphabet[Math.floor(Math.random()*alphabet.length)]).join("");
+
+ const newId=Array.from(
+  {length:6},
+  ()=>alphabet[Math.floor(Math.random()*alphabet.length)]
+ ).join("");
+
  await runTransaction(db,async tx=>{
-  const snap=await tx.get(lobbyRef());if(!snap.exists())return;
-  const data=snap.data(),queue=(data.queue||[]).filter(x=>Date.now()-Number(x.joinedAt||0)<600000);
+  const snap=await tx.get(lobbyRef());
+  if(!snap.exists())return;
+
+  const data=snap.data();
+
+  const queue=(data.queue||[]).filter(x=>
+   Date.now()-Number(x.joinedAt||0)<600000
+  );
+
   const mine=queue.find(x=>x.uid===user.uid);
+
   if(!mine||Date.now()-Number(mine.joinedAt)<WAIT)return;
-  const first=queue[0];if(!first||Date.now()-Number(first.joinedAt)<WAIT)return;
-  if(queue.length<2){$("matchStatus").textContent="Waiting for at least one more player...";return}
-  const group=queue.slice(0,MAX_PLAYERS),remaining=queue.slice(group.length),assignments={...(data.assignments||{})};
-  group.forEach(p=>assignments[p.uid]=newId);
-  tx.set(doc(db,"rooms",newId),{
-   roomId:newId,hostUid:first.uid,hostName:first.name,createdAt:new Date().toISOString(),
-   status:"waiting",gameStarted:false,gameWon:false,settled:false,calledNumbers:[],
-   totalPool:0,playerCount:0,matchmaking:true,expectedPlayerCount:group.length
+
+  const first=queue[0];
+
+  if(!first||Date.now()-Number(first.joinedAt)<WAIT)return;
+
+  if(queue.length<2){
+   $("matchStatus").textContent=
+    "Waiting for at least one more player...";
+   return;
+  }
+
+  const group=queue.slice(0,MAX_PLAYERS);
+  const remaining=queue.slice(group.length);
+  const assignments={...(data.assignments||{})};
+
+  group.forEach(p=>{
+   assignments[p.uid]=newId;
   });
-  tx.set(lobbyRef(),{queue:remaining,assignments,updatedAt:Date.now()},{merge:true});
+
+  tx.set(doc(db,"rooms",newId),{
+   roomId:newId,
+   hostUid:first.uid,
+   hostName:first.name,
+   createdAt:new Date().toISOString(),
+   status:"waiting",
+   gameStarted:false,
+   gameWon:false,
+   settled:false,
+   calledNumbers:[],
+   totalPool:0,
+   playerCount:0,
+   matchmaking:true,
+   expectedPlayerCount:group.length
+  });
+
+  tx.set(
+   lobbyRef(),
+   {queue:remaining,assignments,updatedAt:Date.now()},
+   {merge:true}
+  );
  });
 }
+
 async function completeMatchJoin(code){
- if(matchTimer){clearInterval(matchTimer);matchTimer=null}
- if(matchUnsub){matchUnsub();matchUnsub=null}
- searchStartedAt=0;setSearchControls(false);$("matchStatus").textContent="Match found! Joining game...";
+ if(matchTimer){
+  clearInterval(matchTimer);
+  matchTimer=null;
+ }
+
+ if(matchUnsub){
+  matchUnsub();
+  matchUnsub=null;
+ }
+
+ searchStartedAt=0;
+ setSearchControls(false);
+
+ $("matchStatus").textContent="Match found! Joining game...";
  roomId=code;
+
  try{
   const beforeJoin=await getDoc(roomRef());
+
   if(!beforeJoin.exists()||!roomIsWaiting(beforeJoin.data())){
    roomId=null;
+
    await requeueAfterClosedAssignment([...selectedNumbers]);
-   throw new Error("Previous game closed; your new search has been queued.");
+
+   throw new Error(
+    "Previous game closed; your new search has been queued."
+   );
   }
-  const result=await workerCall("/game/join",{roomId:code,name:name(),luckyNumbers:[...selectedNumbers]});
-  const roomSnap=await getDoc(roomRef());if(!roomSnap.exists())throw new Error("The matched room could not be found.");
-  isHost=roomSnap.data().hostUid===user.uid;
-  $("entryPanel").classList.add("hidden");$("roomPanel").classList.remove("hidden");
-  $("roleLabel").textContent=isHost?"You are the host. Waiting for every matched player to join.":"You joined the match. Waiting for all matched players.";
-  const amount=Number(result.entryAmount||selectedNumbers.length*PRICE);
-  $("status").textContent="Joined. Entry fee "+amount+" ETB is pending; no charge has been confirmed yet.";
-  listenRoom();
-  await runTransaction(db,async tx=>{
-   const snap=await tx.get(lobbyRef());if(!snap.exists())return;
-   const data=snap.data(),assignments={...(data.assignments||{})};delete assignments[user.uid];
-   tx.set(lobbyRef(),{assignments},{merge:true});
+
+  const result=await workerCall("/game/join",{
+   roomId:code,
+   name:name(),
+   luckyNumbers:[...selectedNumbers]
   });
+
+  const roomSnap=await getDoc(roomRef());
+
+  if(!roomSnap.exists()){
+   throw new Error("The matched room could not be found.");
+  }
+
+  isHost=roomSnap.data().hostUid===user.uid;
+
+  $("entryPanel").classList.add("hidden");
+  $("roomPanel").classList.remove("hidden");
+
+  $("roleLabel").textContent=isHost
+   ?"You are the host. Waiting for every matched player to join."
+   :"You joined the match. Waiting for all matched players.";
+
+  const amount=Number(
+   result.entryAmount||selectedNumbers.length*PRICE
+  );
+
+  $("status").textContent=
+   "Joined. Entry fee "+amount+
+   " ETB is being handled by the game server.";
+
+  listenRoom();
+
+  await runTransaction(db,async tx=>{
+   const snap=await tx.get(lobbyRef());
+   if(!snap.exists())return;
+
+   const data=snap.data();
+   const assignments={...(data.assignments||{})};
+
+   delete assignments[user.uid];
+
+   tx.set(
+    lobbyRef(),
+    {assignments},
+    {merge:true}
+   );
+  });
+
  }catch(e){
-  roomId=null;$("entryPanel").classList.remove("hidden");$("roomPanel").classList.add("hidden");
-  $("matchStatus").textContent="Could not join: "+friendlyError(e);throw e;
+  roomId=null;
+
+  $("entryPanel").classList.remove("hidden");
+  $("roomPanel").classList.add("hidden");
+
+  $("matchStatus").textContent=
+   "Could not join: "+friendlyError(e);
+
+  throw e;
  }
 }
 
-function cardValue(card,c,r){return card?.cols?.[["B","I","N","G","O"][c]]?.[r]}
-function getPlayerCards(p){return Array.isArray(p.cards)&&p.cards.length?p.cards:p.card?[p.card]:[]}
+/* BINGO CARDS */
+
+function cardValue(card,c,r){
+ return card?.cols?.[["B","I","N","G","O"][c]]?.[r];
+}
+
+function getPlayerCards(p){
+ return Array.isArray(p.cards)&&p.cards.length
+  ?p.cards
+  :p.card?[p.card]:[];
+}
+
 function hasWin(card,calls){
  if(!card?.cols)return false;
- const marked=(r,c)=>r===2&&c===2||calls.includes(Number(cardValue(card,c,r)));
- for(let r=0;r<5;r++)if([0,1,2,3,4].every(c=>marked(r,c)))return true;
- for(let c=0;c<5;c++)if([0,1,2,3,4].every(r=>marked(r,c)))return true;
+
+ const marked=(r,c)=>
+  (r===2&&c===2)||calls.includes(Number(cardValue(card,c,r)));
+
+ for(let r=0;r<5;r++){
+  if([0,1,2,3,4].every(c=>marked(r,c)))return true;
+ }
+
+ for(let c=0;c<5;c++){
+  if([0,1,2,3,4].every(r=>marked(r,c)))return true;
+ }
+
  if([0,1,2,3,4].every(i=>marked(i,i)))return true;
+
  if([0,1,2,3,4].every(i=>marked(i,4-i)))return true;
+
  return false;
 }
+
 function renderBingoCard(card,calls,index,luckyNumber){
- const wrap=document.createElement("div");wrap.className="bingo-card";
- const h=document.createElement("h4");h.textContent="Bingo Card "+(index+1)+(luckyNumber!==undefined?" — Lucky Number "+luckyNumber:"");wrap.appendChild(h);
- const grid=document.createElement("div");grid.className="card-grid";
- ["B","I","N","G","O"].forEach(letter=>{const c=document.createElement("div");c.className="cell head";c.textContent=letter;grid.appendChild(c)});
- for(let r=0;r<5;r++)for(let c=0;c<5;c++){
-  const cell=document.createElement("div");cell.className="cell";
-  const value=r===2&&c===2?"FREE":cardValue(card,c,r);cell.textContent=value??"";
-  if(value==="FREE")cell.classList.add("free");else if(value!==undefined&&calls.includes(Number(value)))cell.classList.add("marked");
-  grid.appendChild(cell);
+ const wrap=document.createElement("div");
+ wrap.className="bingo-card";
+
+ const h=document.createElement("h4");
+ h.textContent="Bingo Card "+(index+1)+
+  (luckyNumber!==undefined?" — Lucky Number "+luckyNumber:"");
+
+ wrap.appendChild(h);
+
+ const grid=document.createElement("div");
+ grid.className="card-grid";
+
+ ["B","I","N","G","O"].forEach(letter=>{
+  const c=document.createElement("div");
+  c.className="cell head";
+  c.textContent=letter;
+  grid.appendChild(c);
+ });
+
+ for(let r=0;r<5;r++){
+  for(let c=0;c<5;c++){
+   const cell=document.createElement("div");
+   cell.className="cell";
+
+   const value=r===2&&c===2
+    ?"FREE"
+    :cardValue(card,c,r);
+
+   cell.textContent=value??"";
+
+   if(value==="FREE"){
+    cell.classList.add("free");
+   }else if(value!==undefined&&calls.includes(Number(value))){
+    cell.classList.add("marked");
+   }
+
+   grid.appendChild(cell);
+  }
  }
- wrap.appendChild(grid);return wrap;
+
+ wrap.appendChild(grid);
+ return wrap;
 }
+
 function render(){
  if(!roomData)return;
- const calls=roomData.calledNumbers||[];$("currentCall").textContent=calls.length?calls[calls.length-1]:"---";
+
+ const calls=roomData.calledNumbers||[];
+
+ $("currentCall").textContent=
+  calls.length?calls[calls.length-1]:"---";
+
  $("history").innerHTML="";
- if(!calls.length)$("history").textContent="No numbers called yet";
- else calls.forEach(n=>{const s=document.createElement("span");s.textContent=n;$("history").appendChild(s)});
- $("callBtn").disabled=!isHost||!roomData.gameStarted||roomData.gameWon;
- const root=$("players");root.innerHTML="";
+
+ if(!calls.length){
+  $("history").textContent="No numbers called yet";
+ }else{
+  calls.forEach(n=>{
+   const s=document.createElement("span");
+   s.textContent=n;
+   $("history").appendChild(s);
+  });
+ }
+
+ $("callBtn").disabled=
+  !isHost||!roomData.gameStarted||roomData.gameWon;
+
+ const root=$("players");
+ root.innerHTML="";
+
  playerDocs.forEach(p=>{
-  const box=document.createElement("section");box.className="player";
-  const h=document.createElement("h3");h.textContent=(p.name||"Player")+(p.uid===user.uid?" (You)":"");box.appendChild(h);
-  const lucky=p.luckyNumbers||[],info=document.createElement("div");info.className="small";info.textContent="Selected lucky numbers: "+lucky.join(", ");box.appendChild(info);
-  const cards=getPlayerCards(p),count=document.createElement("div");count.className="small";count.textContent="Total Bingo cards: "+cards.length;box.appendChild(count);
-  cards.forEach((card,i)=>box.appendChild(renderBingoCard(card,calls,i,lucky[i])));
+  const box=document.createElement("section");
+  box.className="player";
+
+  const h=document.createElement("h3");
+  h.textContent=(p.name||"Player")+
+   (p.uid===user.uid?" (You)":"");
+
+  box.appendChild(h);
+
+  const lucky=p.luckyNumbers||[];
+
+  const info=document.createElement("div");
+  info.className="small";
+  info.textContent="Selected lucky numbers: "+lucky.join(", ");
+
+  box.appendChild(info);
+
+  const cards=getPlayerCards(p);
+
+  const count=document.createElement("div");
+  count.className="small";
+  count.textContent="Total Bingo cards: "+cards.length;
+
+  box.appendChild(count);
+
+  cards.forEach((card,i)=>{
+   box.appendChild(
+    renderBingoCard(card,calls,i,lucky[i])
+   );
+  });
+
   root.appendChild(box);
  });
- if(roomData.gameWon)$("status").textContent="🎉 BINGO! "+(roomData.winnerName||"Player")+" wins "+Number(roomData.prize||roomData.prizePerWinner||0).toFixed(2)+" ETB!";
- else if(roomData.gameStarted)$("status").textContent="Game is running! Entry payments were processed by the game server.";
- else $("status").textContent="Players joined: "+playerDocs.length+" / "+Number(roomData.expectedPlayerCount||2)+". Waiting for the full matched group. No entry fee is charged yet.";
+
+ if(roomData.gameWon){
+  $("status").textContent=
+   "🎉 BINGO! "+
+   (roomData.winnerName||"Player")+
+   " wins "+
+   Number(roomData.prize||roomData.prizePerWinner||0).toFixed(2)+
+   " ETB!";
+ }else if(roomData.gameStarted){
+  $("status").textContent=
+   "Game is running! Entry payments were processed by the game server.";
+ }else{
+  $("status").textContent=
+   "Players joined: "+playerDocs.length+
+   " / "+Number(roomData.expectedPlayerCount||2)+
+   ". Waiting for the full matched group.";
+ }
 }
+
+/* GAME START AND WINNER SETTLEMENT */
+
 async function checkAutoStart(){
- if(!isHost||autoStartBusy||autoStartDone||!roomData||roomData.gameStarted||roomData.gameWon)return;
- const expected=Math.max(2,Number(roomData.expectedPlayerCount)||2);
+ if(
+  !isHost||
+  autoStartBusy||
+  autoStartDone||
+  !roomData||
+  roomData.gameStarted||
+  roomData.gameWon
+ )return;
+
+ const expected=Math.max(
+  2,
+  Number(roomData.expectedPlayerCount)||2
+ );
+
  if(playerDocs.length<expected)return;
- autoStartBusy=true;$("status").textContent="All matched players joined. Confirming entries and starting...";
+
+ autoStartBusy=true;
+
+ $("status").textContent=
+  "All matched players joined. Confirming entries and starting...";
+
  try{
   const result=await workerCall("/game/start",{roomId});
+
   autoStartDone=true;
-  $("status").textContent="Game started. Server confirmed entry payments. Players: "+Number(result.players||playerDocs.length)+".";
- }catch(e){$("status").textContent="Game start failed: "+friendlyError(e)+" No new start will be attempted automatically until room data changes."}
- finally{autoStartBusy=false}
+
+  $("status").textContent=
+   "Game started. Server confirmed entry payments. Players: "+
+   Number(result.players||playerDocs.length)+".";
+ }catch(e){
+  $("status").textContent=
+   "Game start failed: "+friendlyError(e)+
+   " No new start will be attempted automatically until room data changes.";
+ }finally{
+  autoStartBusy=false;
+ }
 }
+
 async function checkWinner(){
- if(!isHost||settleBusy||!roomData?.gameStarted||roomData?.gameWon)return;
+ if(
+  !isHost||
+  settleBusy||
+  !roomData?.gameStarted||
+  roomData?.gameWon
+ )return;
+
  const calls=roomData.calledNumbers||[];
- const winner=playerDocs.find(p=>getPlayerCards(p).some(card=>hasWin(card,calls)));
+
+ const winner=playerDocs.find(p=>
+  getPlayerCards(p).some(card=>hasWin(card,calls))
+ );
+
  if(!winner)return;
- settleBusy=true;try{await workerCall("/game/settle",{roomId,winnerUid:winner.uid})}
- catch(e){$("status").textContent="Winner settlement: "+friendlyError(e)}
- finally{settleBusy=false}
+
+ settleBusy=true;
+
+ try{
+  await workerCall("/game/settle",{
+   roomId,
+   winnerUid:winner.uid
+  });
+ }catch(e){
+  $("status").textContent=
+   "Winner settlement: "+friendlyError(e);
+ }finally{
+  settleBusy=false;
+ }
 }
+
 function listenRoom(){
- if(roomUnsub)roomUnsub();if(playerUnsub)playerUnsub();
- roomUnsub=onSnapshot(roomRef(),snap=>{if(!snap.exists())return;roomData=snap.data();if(roomData.gameStarted)autoStartDone=true;render();checkWinner();checkAutoStart();syncAutoCall()});
- playerUnsub=onSnapshot(collection(db,"rooms",roomId,"players"),snap=>{playerDocs=snap.docs.map(d=>({...d.data(),uid:d.id}));render();checkWinner();checkAutoStart()});
+ if(roomUnsub)roomUnsub();
+ if(playerUnsub)playerUnsub();
+
+ roomUnsub=onSnapshot(roomRef(),snap=>{
+  if(!snap.exists())return;
+
+  roomData=snap.data();
+
+  if(roomData.gameStarted){
+   autoStartDone=true;
+  }
+
+  render();
+  checkWinner();
+  checkAutoStart();
+  syncAutoCall();
+ });
+
+ playerUnsub=onSnapshot(
+  collection(db,"rooms",roomId,"players"),
+  snap=>{
+   playerDocs=snap.docs.map(d=>({
+    ...d.data(),
+    uid:d.id
+   }));
+
+   render();
+   checkWinner();
+   checkAutoStart();
+  }
+ );
 }
+
+/* NUMBER CALLING */
+
 async function callNumber(){
  if(!isHost||!roomData?.gameStarted||roomData?.gameWon)return;
- try{const result=await workerCall("/game/call",{roomId});$("status").textContent="Number called: "+result.number}
- catch(e){$("status").textContent="Call failed: "+friendlyError(e)}
+
+ try{
+  const result=await workerCall("/game/call",{roomId});
+
+  $("status").textContent="Number called: "+result.number;
+ }catch(e){
+  $("status").textContent="Call failed: "+friendlyError(e);
+ }
 }
+
 function syncAutoCall(){
- const active=isHost&&roomData?.gameStarted&&!roomData?.gameWon;
- if(!active){if(autoCallTimer){clearInterval(autoCallTimer);autoCallTimer=null}return}
- if(!autoCallTimer)autoCallTimer=setInterval(async()=>{if(autoCallBusy||roomData?.gameWon)return;autoCallBusy=true;try{await callNumber()}finally{autoCallBusy=false}},5000);
+ const active=
+  isHost&&roomData?.gameStarted&&!roomData?.gameWon;
+
+ if(!active){
+  if(autoCallTimer){
+   clearInterval(autoCallTimer);
+   autoCallTimer=null;
+  }
+  return;
+ }
+
+ if(!autoCallTimer){
+  autoCallTimer=setInterval(async()=>{
+   if(autoCallBusy||roomData?.gameWon)return;
+
+   autoCallBusy=true;
+
+   try{
+    await callNumber();
+   }finally{
+    autoCallBusy=false;
+   }
+  },5000);
+ }
 }
+
 $("callBtn").addEventListener("click",callNumber);
+
+/* LEAVE GAME */
+
 async function leaveGame(){
  if(!roomId)return;
- if(roomData?.gameStarted){$("status").textContent="The game has started. Entry cannot be refunded by leaving.";return}
- try{const result=await workerCall("/game/leave",{roomId});cleanup();$("roomPanel").classList.add("hidden");$("entryPanel").classList.remove("hidden");roomId=null;roomData=null;playerDocs=[];isHost=false;autoStartDone=false;assignedRoomBusy=false;$("matchStatus").textContent="You left the waiting game. Refund, if any, was handled by the server.";if(Number(result.refunded)>0)$("matchStatus").textContent+=" Refunded: "+result.refunded+" ETB.";maybeAutoSearch()}
- catch(e){$("status").textContent="Leave failed: "+friendlyError(e)}
+
+ if(roomData?.gameStarted){
+  $("status").textContent=
+   "The game has started. Entry cannot be refunded by leaving.";
+  return;
+ }
+
+ try{
+  const result=await workerCall("/game/leave",{roomId});
+
+  cleanup();
+
+  $("roomPanel").classList.add("hidden");
+  $("entryPanel").classList.remove("hidden");
+
+  roomId=null;
+  roomData=null;
+  playerDocs=[];
+  isHost=false;
+  autoStartDone=false;
+  assignedRoomBusy=false;
+
+  $("matchStatus").textContent=
+   "You left the waiting game. Refund, if any, was handled by the server.";
+
+  if(Number(result.refunded)>0){
+   $("matchStatus").textContent+=
+    " Refunded: "+result.refunded+" ETB.";
+  }
+
+  maybeAutoSearch();
+ }catch(e){
+  $("status").textContent=
+   "Leave failed: "+friendlyError(e);
+ }
 }
+
 function cleanup(){
- if(roomUnsub)roomUnsub();if(playerUnsub)playerUnsub();if(autoCallTimer)clearInterval(autoCallTimer);if(matchUnsub)matchUnsub();if(matchTimer)clearInterval(matchTimer);
- roomUnsub=playerUnsub=autoCallTimer=matchUnsub=matchTimer=null;
+ if(roomUnsub)roomUnsub();
+ if(playerUnsub)playerUnsub();
+ if(autoCallTimer)clearInterval(autoCallTimer);
+ if(matchUnsub)matchUnsub();
+ if(matchTimer)clearInterval(matchTimer);
+ if(selectionTimer)clearInterval(selectionTimer);
+
+ roomUnsub=null;
+ playerUnsub=null;
+ autoCallTimer=null;
+ matchUnsub=null;
+ matchTimer=null;
+ selectionTimer=null;
 }
+
 $("leaveBtn").addEventListener("click",leaveGame);
+
+/* FIREBASE LOGIN */
+
 onAuthStateChanged(auth,async u=>{
- if(u){user=u;$("entryStatus").textContent="Connected to Firebase. Enter your name and select lucky numbers.";maybeAutoSearch()}
- else try{await signInAnonymously(auth)}catch(e){$("entryStatus").textContent="Sign-in failed: "+friendlyError(e)}
+ if(u){
+  user=u;
+
+  $("entryStatus").textContent=
+   "Connected to Firebase. Enter your name to start the 40-second selection countdown.";
+
+  if(selectionClosed&&selectionStarted&&selectedNumbers.length>0&&!searchStartedAt&&!roomId){
+   findMatch();
+  }
+ }else{
+  try{
+   await signInAnonymously(auth);
+  }catch(e){
+   $("entryStatus").textContent=
+    "Sign-in failed: "+friendlyError(e);
+  }
+ }
 });
+
 createNumberGrid();
+
 </script>
 </body>
 </html>
