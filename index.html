@@ -159,11 +159,26 @@ function assignedRoomCode(value){
    return typeof value==="string"?value:(value&&typeof value.roomId==="string"?value.roomId:null);
   }
   function roomIsWaiting(data){
-   return !!data && data.gameStarted!==true && data.gameWon!==true && data.settled!==true &&
-    data.status!=="finished" && data.status!=="completed" && data.status!=="settled" &&
-    data.status!=="cancelled" && data.status!=="canceled" &&
-    (!data.status || data.status==="waiting");
-  }
+  if(!data) return false;
+
+  const closed =
+    data.gameStarted === true ||
+    data.gameWon === true ||
+    data.settled === true ||
+    ["finished","completed","settled","cancelled","canceled"]
+      .includes(String(data.status || "").toLowerCase());
+
+  if(closed) return false;
+  if(data.status && data.status !== "waiting") return false;
+
+  const created = Date.parse(data.createdAt || "");
+  if(!Number.isFinite(created)) return false;
+
+  const age = Date.now() - created;
+  if(age < 0 || age > 10 * 60 * 1000) return false;
+
+  return true;
+}
   async function clearMyAssignment(expectedRoomId){
    await runTransaction(db,async tx=>{
     const snap=await tx.get(lobbyRef());if(!snap.exists())return;
