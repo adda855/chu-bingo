@@ -127,7 +127,9 @@ function updateSelection(){
  $("totalCost").textContent=(selectedNumbers.length*PRICE)+" ETB";
  document.querySelectorAll(".number").forEach(b=>{
   b.classList.toggle("selected",selectedNumbers.includes(Number(b.dataset.number)));
-  b.disabled=!selectionOpen;
+  // Keep number buttons available once a name is entered. If the mobile
+  // keyboard did not fire an input event, the first number tap starts selection.
+  b.disabled=!$("playerName").value.trim()||!!matchTimer||!!searchStartedAt||!!roomId;
  });
  $("clearNumbers").disabled=!selectionOpen||selectedNumbers.length===0;
 }
@@ -137,7 +139,11 @@ function createNumberGrid(){
   const b=document.createElement("button");b.className="number";b.textContent=n;b.dataset.number=n;
   b.type="button";
   b.addEventListener("click",()=>{
-   if(!selectionOpen||matchTimer||searchStartedAt||roomId)return;
+   if(matchTimer||searchStartedAt||roomId)return;
+   // Android keyboards/autofill can occasionally miss the input event.
+   // A tap on a number after entering a name also starts the 40-second window.
+   if(!selectionOpen)beginSelection();
+   if(!selectionOpen)return;
    selectedNumbers=selectedNumbers.includes(n)?selectedNumbers.filter(x=>x!==n):[...selectedNumbers,n].sort((a,b)=>a-b);
    updateSelection();
   });fragment.appendChild(b);
@@ -180,7 +186,7 @@ function maybeAutoSearch(){
  if(!selectedNumbers.length)return;
  findMatch();
 }
-$("playerName").addEventListener("input",()=>{
+function handlePlayerName(){
  if(!$("playerName").value.trim()){
   if(selectionTimer){clearInterval(selectionTimer);selectionTimer=null}
   selectionOpen=false;selectionEndsAt=0;updateSelection();
@@ -189,7 +195,12 @@ $("playerName").addEventListener("input",()=>{
   return;
  }
  beginSelection();
-});
+ updateSelection();
+}
+$("playerName").addEventListener("input",handlePlayerName);
+$("playerName").addEventListener("change",handlePlayerName);
+$("playerName").addEventListener("keyup",handlePlayerName);
+$("playerName").addEventListener("paste",()=>setTimeout(handlePlayerName,0));
 
 function assignedRoomCode(value){
    return typeof value==="string"?value:(value&&typeof value.roomId==="string"?value.roomId:null);
@@ -476,6 +487,8 @@ onAuthStateChanged(auth,async u=>{
 createNumberGrid();
 updateSelection();
 $("matchStatus").textContent="Enter your name to start the 40-second number selection.";
+// Restore the countdown if the browser has restored the player's name field.
+if($("playerName").value.trim())handlePlayerName();
 </script>
 </body>
 </html>
