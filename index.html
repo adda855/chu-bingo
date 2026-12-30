@@ -36,6 +36,7 @@ button:disabled{opacity:.45}
 .big{font-size:48px;font-weight:bold}
 @media(max-width:450px){.number-grid{grid-template-columns:repeat(5,minmax(0,1fr))}.number{padding:11px 2px}.wrap{padding:8px}.panel{padding:11px}}
 .support-fab{position:fixed;right:12px;bottom:12px;z-index:9999;background:#ffd32a;color:#111;border-radius:24px;padding:12px 16px;font-weight:bold;text-decoration:none;box-shadow:0 3px 12px #0008}
+
 </style>
 </head>
 <body>
@@ -64,6 +65,7 @@ button:disabled{opacity:.45}
 </div>
 <div id="entryStatus" class="status">Connecting to Firebase...</div>
 </section>
+
 <section class="panel hidden" id="roomPanel">
 <h2>🎱 Your Bingo Game</h2>
 <div id="roleLabel" class="small"></div>
@@ -83,6 +85,44 @@ button:disabled{opacity:.45}
 </section>
 </main>
 <a class="support-fab" href="tel:+251900676466" aria-label="Call CHU Bingo customer support">☎ Support</a>
+
+<script>
+/* CHU Bingo visible number selector fallback. Runs independently of Firebase. */
+(function(){
+ const grid=document.getElementById('numberGrid');
+ const count=document.getElementById('selectedCount');
+ const cost=document.getElementById('totalCost');
+ const clear=document.getElementById('clearNumbers');
+ if(!grid||grid.dataset.ready==='yes')return;
+ window.CHU_SELECTED_NUMBERS=window.CHU_SELECTED_NUMBERS||[];
+ grid.dataset.ready='yes';
+ const fragment=document.createDocumentFragment();
+ for(let n=1;n<=500;n++){
+  const b=document.createElement('button');
+  b.type='button';b.className='number';b.textContent=String(n);b.dataset.number=String(n);
+  b.addEventListener('click',function(){
+   const a=window.CHU_SELECTED_NUMBERS;
+   window.CHU_SELECTED_NUMBERS=a.includes(n)?a.filter(x=>x!==n):a.concat(n).sort((x,y)=>x-y);
+   refresh();
+   document.dispatchEvent(new CustomEvent('chu-selection-changed',{detail:window.CHU_SELECTED_NUMBERS.slice()}));
+  });
+  fragment.appendChild(b);
+ }
+ grid.appendChild(fragment);
+ function refresh(){
+  const a=window.CHU_SELECTED_NUMBERS;
+  if(count)count.textContent='Selected: '+a.length;
+  if(cost)cost.textContent=(a.length*20)+' ETB';
+  grid.querySelectorAll('.number').forEach(b=>b.classList.toggle('selected',a.includes(Number(b.dataset.number))));
+ }
+ if(clear)clear.addEventListener('click',function(){
+  if(window.CHU_SEARCH_ACTIVE)return;
+  window.CHU_SELECTED_NUMBERS=[];refresh();
+  document.dispatchEvent(new CustomEvent('chu-selection-changed',{detail:[]}));
+ });
+ refresh();
+})();
+</script>
 <script type="module">
 import {initializeApp} from "https://www.gstatic.com/firebasejs/12.19.0/firebase-app.js";
 import {getAuth,signInAnonymously,onAuthStateChanged} from "https://www.gstatic.com/firebasejs/12.19.0/firebase-auth.js";
@@ -101,35 +141,16 @@ const app=initializeApp(firebaseConfig),auth=getAuth(app),db=getFirestore(app);
 const $=id=>document.getElementById(id);
 const WORKER="https://chu-bingo-bot.bobitesfaye600.workers.dev";
 const PRICE=20,WAIT=40000,MAX_PLAYERS=500;
-let user=null,selectedNumbers=[],roomId=null,roomData=null,playerDocs=[];
+let user=null,selectedNumbers=window.CHU_SELECTED_NUMBERS||[],roomId=null,roomData=null,playerDocs=[];
 let isHost=false,roomUnsub=null,playerUnsub=null,matchUnsub=null;
 let matchTimer=null,autoCallTimer=null,matchBusy=false,settleBusy=false;
-let autoCallBusy=false,assignedRoomBusy=false,autoStartBusy=false,autoStartDone=falselet searchStartedAt=0;
+let autoCallBusy=false,assignedRoomBusy=false,autoStartBusy=false,autoStartDone=false;
+let searchStartedAt=0;
 
 const lobbyRef=()=>doc(db,"matchmaking","global");
 const roomRef=()=>doc(db,"rooms",roomId);
 function name(){return $("playerName").value.trim().slice(0,30)||"Player"}
-function friendlyError(e){
- const message=e?.message||"Something went wrong. Please try again.";
- if(/stored version.*required base version|base version/i.test(message))return "Matchmaking is busy because other players are joining at the same time. Retrying safely; please wait a moment.";
- return message;
-}
-// Firestore retries transactions internally. A second bounded retry layer handles
-// short-lived contention on the shared matchmaking document without changing fees.
-async function safeTransaction(updateFunction){
- let lastError;
- for(let attempt=0;attempt<5;attempt++){
-  try{return await runTransaction(db,updateFunction,{maxAttempts:15});}
-  catch(error){
-   lastError=error;
-   const message=String(error?.message||"");
-   const retryable=error?.code==="aborted"||error?.code==="unavailable"||error?.code==="deadline-exceeded"||/stored version.*required base version|base version|transaction.*contention|too much contention/i.test(message);
-   if(!retryable||attempt===4)throw error;
-   await new Promise(resolve=>setTimeout(resolve,250*(attempt+1)));
-  }
- }
- throw lastError;
-}
+function friendlyError(e){return e?.message||"Something went wrong. Please try again."}
 async function workerCall(path,data){
  if(!user)throw new Error("Firebase login is not ready.");
  const token=await user.getIdToken(true);
@@ -138,18 +159,23 @@ async function workerCall(path,data){
  if(!response.ok)throw new Error(result.message||result.error||"Game request failed.");
  return result;
 }
+document.addEventListener("chu-selection-changed",event=>{selectedNumbers=event.detail||[];window.CHU_SELECTED_NUMBERS=selectedNumbers;updateSelection();maybeAutoSearch()});
 function updateSelection(){
+ window.CHU_SELECTED_NUMBERS=selectedNumbers;
  $("selectedCount").textContent="Selected: "+selectedNumbers.length;
  $("totalCost").textContent=(selectedNumbers.length*PRICE)+" ETB";
  document.querySelectorAll(".number").forEach(b=>b.classList.toggle("selected",selectedNumbers.includes(Number(b.dataset.number))));
 }
 function createNumberGrid(){
- const grid=$("numberGrid"),fragment=document.createDocumentFragment();
+ const grid=$("numberGrid");
+ if(grid.children.length){updateSelection();return;}
+ const fragment=document.createDocumentFragment();
  for(let n=1;n<=500;n++){
   const b=document.createElement("button");b.className="number";b.textContent=n;b.dataset.number=n;
   b.addEventListener("click",()=>{
    if(matchTimer||searchStartedAt||roomId)return;
    selectedNumbers=selectedNumbers.includes(n)?selectedNumbers.filter(x=>x!==n):[...selectedNumbers,n].sort((a,b)=>a-b);
+   window.CHU_SELECTED_NUMBERS=selectedNumbers;
    updateSelection();maybeAutoSearch();
   });fragment.appendChild(b);
  }
@@ -172,7 +198,7 @@ function maybeAutoSearch(){
 $("playerName").addEventListener("input",()=>{if(!matchTimer&&!searchStartedAt)maybeAutoSearch()});
 
 async function clearMyAssignment(expectedRoomId){
- await safeTransaction(async tx=>{
+ await runTransaction(db,async tx=>{
   const snap=await tx.get(lobbyRef());if(!snap.exists())return;
   const data=snap.data(),assignments={...(data.assignments||{})};
   if(assignments[user.uid]===expectedRoomId)delete assignments[user.uid];
@@ -201,7 +227,7 @@ async function findMatch(){
  $("matchStatus").textContent="Checking your previous game assignment...";$("matchCountdown").textContent="40";setSearchControls(true);
  try{
   let existingAssignment=null;
-  await safeTransaction(async tx=>{
+  await runTransaction(db,async tx=>{
    const snap=await tx.get(lobbyRef()),data=snap.exists()?snap.data():{queue:[],assignments:{}};
    const assignments=data.assignments||{};
    if(assignments[user.uid]){existingAssignment=assignments[user.uid];return}
@@ -213,7 +239,8 @@ async function findMatch(){
   });
   if(existingAssignment){
    const code=typeof existingAssignment==="string"?existingAssignment:existingAssignment.roomId;
-   if(!code)throw new Error("Your previous assignment is incomplete. Please contact CHU Bingo support.");   const roomSnap=await getDoc(doc(db,"rooms",code));
+   if(!code)throw new Error("Your previous assignment is incomplete. Please contact CHU Bingo support.");
+   const roomSnap=await getDoc(doc(db,"rooms",code));
    if(!roomSnap.exists()){
     await clearMyAssignment(code);
    }else{
@@ -250,7 +277,7 @@ async function findMatch(){
 async function cancelSearch(){
  if(!user||!searchStartedAt||roomId)return;
  try{
-  await safeTransaction(async tx=>{
+  await runTransaction(db,async tx=>{
    const snap=await tx.get(lobbyRef());if(!snap.exists())return;
    const data=snap.data(),assignments=data.assignments||{};
    if(assignments[user.uid])throw new Error("A match has already been assigned. Please wait for it to open.");
@@ -264,7 +291,7 @@ $("cancelSearch").addEventListener("click",cancelSearch);
 async function formMatchIfReady(){
  const alphabet="ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
  const newId=Array.from({length:6},()=>alphabet[Math.floor(Math.random()*alphabet.length)]).join("");
- await safeTransaction(async tx=>{
+ await runTransaction(db,async tx=>{
   const snap=await tx.get(lobbyRef());if(!snap.exists())return;
   const data=snap.data(),queue=(data.queue||[]).filter(x=>Date.now()-Number(x.joinedAt||0)<600000);
   const mine=queue.find(x=>x.uid===user.uid);
@@ -295,7 +322,7 @@ async function completeMatchJoin(code){
   const amount=Number(result.entryAmount||selectedNumbers.length*PRICE);
   $("status").textContent="Joined. Entry fee "+amount+" ETB is pending; no charge has been confirmed yet.";
   listenRoom();
-  await safeTransaction(async tx=>{
+  await runTransaction(db,async tx=>{
    const snap=await tx.get(lobbyRef());if(!snap.exists())return;
    const data=snap.data(),assignments={...(data.assignments||{})};delete assignments[user.uid];
    tx.set(lobbyRef(),{assignments},{merge:true});
@@ -322,7 +349,8 @@ function renderBingoCard(card,calls,index,luckyNumber){
  const h=document.createElement("h4");h.textContent="Bingo Card "+(index+1)+(luckyNumber!==undefined?" — Lucky Number "+luckyNumber:"");wrap.appendChild(h);
  const grid=document.createElement("div");grid.className="card-grid";
  ["B","I","N","G","O"].forEach(letter=>{const c=document.createElement("div");c.className="cell head";c.textContent=letter;grid.appendChild(c)});
- for(let r=0;r<5;r++)for(let c=0;c<5;c++){  const cell=document.createElement("div");cell.className="cell";
+ for(let r=0;r<5;r++)for(let c=0;c<5;c++){
+  const cell=document.createElement("div");cell.className="cell";
   const value=r===2&&c===2?"FREE":cardValue(card,c,r);cell.textContent=value??"";
   if(value==="FREE")cell.classList.add("free");else if(value!==undefined&&calls.includes(Number(value)))cell.classList.add("marked");
   grid.appendChild(cell);
