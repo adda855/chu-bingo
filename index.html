@@ -356,18 +356,42 @@ async function formMatchIfReady(){
  const alphabet="ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
  const newId=Array.from({length:6},()=>alphabet[Math.floor(Math.random()*alphabet.length)]).join("");
  await runTransaction(db,async tx=>{
-  const snap=await tx.get(lobbyRef());if(!snap.exists())return;
-  const data=snap.data(),queue=(data.queue||[]).filter(x=>Date.now()-Number(x.joinedAt||0)<600000);
+  const snap=await tx.get(lobbyRef());
+  if(!snap.exists())return;
+  const data=snap.data();
+  const queue=(data.queue||[]).filter(x=>Date.now()-Number(x.joinedAt||0)<600000);
   const mine=queue.find(x=>x.uid===user.uid);
   if(!mine)return;
-  const first=queue[0];if(!first||Date.now()-Number(first.joinedAt)<WAIT)return;
-  if(queue.length<2){$("matchStatus").textContent="Waiting for at least one more player...";return}
-  const group=queue.slice(0,MAX_PLAYERS),remaining=queue.slice(group.length),assignments={...(data.assignments||{})};
+  const first=queue[0];
+  if(!first||Date.now()-Number(first.joinedAt||0)<WAIT)return;
+  if(queue.length<2){
+   $("matchStatus").textContent="Waiting for at least one more player...";
+   return;
+  }
+
+  // Any queued player may win the transaction and create the room.
+  // The authenticated creator is always saved as hostUid, satisfying
+  // the existing Firestore room-create rule. Concurrent attempts retry;
+  // after the first commit, the queue no longer contains the other users.
+  const group=queue.slice(0,MAX_PLAYERS);
+  const remaining=queue.slice(group.length);
+  const assignments={...(data.assignments||{})};
   group.forEach(p=>assignments[p.uid]=newId);
+
   tx.set(doc(db,"rooms",newId),{
-   roomId:newId,hostUid:first.uid,hostName:first.name,createdAt:new Date().toISOString(),
-   status:"waiting",gameStarted:false,gameWon:false,settled:false,calledNumbers:[],
-   totalPool:0,playerCount:0,matchmaking:true,expectedPlayerCount:group.length
+   roomId:newId,
+   hostUid:user.uid,
+   hostName:name(),
+   createdAt:new Date().toISOString(),
+   status:"waiting",
+   gameStarted:false,
+   gameWon:false,
+   settled:false,
+   calledNumbers:[],
+   totalPool:0,
+   playerCount:0,
+   matchmaking:true,
+   expectedPlayerCount:group.length
   });
   tx.set(lobbyRef(),{queue:remaining,assignments,updatedAt:Date.now()},{merge:true});
  });
