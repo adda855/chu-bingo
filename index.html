@@ -325,8 +325,14 @@ $("matchStatus").textContent="Searching for players automatically...";
     const snap=await getDoc(lobbyRef()),data=snap.exists()?snap.data():{},queue=data.queue||[];
     const mine=queue.find(x=>x.uid===user.uid);
     if(!mine){if((data.assignments||{})[user.uid])return;stopSearch("Your queue entry expired. Please search again.");return}
-    const left=Math.max(0,Math.ceil((WAIT-(Date.now()-Number(mine.joinedAt||0)))/1000));
-    $("matchCountdown").textContent=left;
+    // One shared lobby deadline: every queued player reads the first
+    // eligible queue entry's timestamp, so the displayed 40-second
+    // matchmaking countdown is identical on every device.
+    const first=queue.filter(x=>Date.now()-Number(x.joinedAt||0)<600000)[0];
+    if(!first)return;
+    const sharedStart=Number(first.joinedAt||0);
+    const left=Math.max(0,Math.ceil((WAIT-(Date.now()-sharedStart))/1000));
+    $("matchCountdown").textContent=String(left);
     if(left===0&&!matchBusy){matchBusy=true;try{await formMatchIfReady()}finally{matchBusy=false}}
    }catch(e){$("matchStatus").textContent="Matchmaking error: "+friendlyError(e)}
   },1000);
@@ -353,7 +359,7 @@ async function formMatchIfReady(){
   const snap=await tx.get(lobbyRef());if(!snap.exists())return;
   const data=snap.data(),queue=(data.queue||[]).filter(x=>Date.now()-Number(x.joinedAt||0)<600000);
   const mine=queue.find(x=>x.uid===user.uid);
-  if(!mine||Date.now()-Number(mine.joinedAt)<WAIT)return;
+  if(!mine)return;
   const first=queue[0];if(!first||Date.now()-Number(first.joinedAt)<WAIT)return;
   if(queue.length<2){$("matchStatus").textContent="Waiting for at least one more player...";return}
   const group=queue.slice(0,MAX_PLAYERS),remaining=queue.slice(group.length),assignments={...(data.assignments||{})};
@@ -429,14 +435,24 @@ function render(){
  else calls.forEach(n=>{const s=document.createElement("span");s.textContent=n;$("history").appendChild(s)});
  $("callBtn").disabled=!isHost||!roomData.gameStarted||roomData.gameWon;
  const root=$("players");root.innerHTML="";
- playerDocs.forEach(p=>{
+ // Private player view: keep the complete playerDocs array in memory for
+ // host-side winner checking, but render only this authenticated player's
+ // own lucky numbers and cards on their screen.
+ const mine=playerDocs.find(p=>p.uid===user.uid);
+ if(mine){
   const box=document.createElement("section");box.className="player";
-  const h=document.createElement("h3");h.textContent=(p.name||"Player")+(p.uid===user.uid?" (You)":"");box.appendChild(h);
-  const lucky=p.luckyNumbers||[],info=document.createElement("div");info.className="small";info.textContent="Selected lucky numbers: "+lucky.join(", ");box.appendChild(info);
-  const cards=getPlayerCards(p),count=document.createElement("div");count.className="small";count.textContent="Total Bingo cards: "+cards.length;box.appendChild(count);
+  const h=document.createElement("h3");h.textContent="Your Bingo Cards";box.appendChild(h);
+  const lucky=Array.isArray(mine.luckyNumbers)?mine.luckyNumbers:[];
+  const info=document.createElement("div");info.className="small";
+  info.textContent="Your selected lucky numbers: "+lucky.join(", ");box.appendChild(info);
+  const cards=getPlayerCards(mine),count=document.createElement("div");count.className="small";
+  count.textContent="Your total Bingo cards: "+cards.length;box.appendChild(count);
   cards.forEach((card,i)=>box.appendChild(renderBingoCard(card,calls,i,lucky[i])));
   root.appendChild(box);
- });
+ }else{
+  const waiting=document.createElement("div");waiting.className="small";
+  waiting.textContent="Loading your private Bingo cards...";root.appendChild(waiting);
+ }
  if(roomData.gameWon)$("status").textContent="🎉 BINGO! "+(roomData.winnerName||"Player")+" wins "+Number(roomData.prize||roomData.prizePerWinner||0).toFixed(2)+" ETB!";
  else if(roomData.gameStarted)$("status").textContent="Game is running! Entry payments were processed by the game server.";
  else $("status").textContent="Players joined: "+playerDocs.length+" / "+Number(roomData.expectedPlayerCount||2)+". Waiting for the full matched group. No entry fee is charged yet.";
