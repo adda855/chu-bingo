@@ -42,7 +42,6 @@ button:disabled{opacity:.45}
 .players{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:12px}
 .player{background:#202968;padding:12px;border-radius:12px;min-width:0}
 
-/* Smaller Bingo cards */
 .bingo-card{
  background:#151e52;border:1px solid #6373c2;
  border-radius:10px;padding:6px;margin:9px auto 0;
@@ -204,6 +203,9 @@ let autoStartBusy=false;
 let autoStartDone=false;
 let searchStartedAt=0;
 
+/* NEW: prevents duplicate next-round transitions */
+let nextRoundTransitionStarted=false;
+
 const lobbyRef=()=>doc(db,"matchmaking","global");
 const roomRef=()=>doc(db,"rooms",roomId);
 
@@ -240,7 +242,6 @@ async function workerCall(path,data){
 
 /* --------------------------------------------------
    SHARED FIRESTORE COUNTDOWN
-   All players read the SAME selectionEndsAt value.
 -------------------------------------------------- */
 
 async function getSharedSelectionDeadline(){
@@ -348,7 +349,9 @@ function createNumberGrid(){
  updateSelection();
 }
 
-/* Start or join the shared countdown */
+/* --------------------------------------------------
+   START OR JOIN SHARED COUNTDOWN
+-------------------------------------------------- */
 
 async function beginSelection(){
 
@@ -359,6 +362,9 @@ async function beginSelection(){
   $("matchStatus").textContent="Connecting to Firebase...";
   return;
  }
+
+ /* A fresh selection session can now begin */
+ nextRoundTransitionStarted=false;
 
  selectionOpen=true;
 
@@ -798,7 +804,6 @@ async function findMatch(){
      return;
     }
 
-    // Use the earliest shared queue timestamp.
     const starts=queue
      .map(x=>Number(x.joinedAt||0))
      .filter(x=>x>0);
@@ -1363,6 +1368,98 @@ async function checkWinner(){
 }
 
 /* --------------------------------------------------
+   AUTOMATIC NEXT GAME
+-------------------------------------------------- */
+
+function startNextGameSelection(){
+
+ if(nextRoundTransitionStarted)return;
+
+ if(!roomData)return;
+
+ if(roomData.gameWon!==true||roomData.settled!==true)return;
+
+ nextRoundTransitionStarted=true;
+
+ $("status").textContent=
+  "🎉 Previous game settled! Preparing the next game...";
+
+ /*
+   Keep the player's existing lucky numbers.
+   The player can change them during the next selection session.
+ */
+ const previousNumbers=[...selectedNumbers];
+
+ /*
+   Stop all listeners and timers belonging to the old room.
+ */
+ cleanup();
+
+ /*
+   Clear the previous game from local memory.
+ */
+ roomId=null;
+ roomData=null;
+ playerDocs=[];
+
+ isHost=false;
+
+ autoStartDone=false;
+ autoStartBusy=false;
+ settleBusy=false;
+ autoCallBusy=false;
+ assignedRoomBusy=false;
+ matchBusy=false;
+
+ searchStartedAt=0;
+
+ selectionOpen=false;
+ selectionEndsAt=0;
+
+ /*
+   Restore the player's previous selections.
+ */
+ selectedNumbers=previousNumbers;
+
+ /*
+   Return everyone to the selection screen.
+ */
+ $("roomPanel").classList.add("hidden");
+ $("entryPanel").classList.remove("hidden");
+
+ $("currentCall").textContent="---";
+ $("history").textContent="No numbers called yet";
+ $("players").innerHTML="";
+
+ $("matchStatus").textContent=
+  "🎉 Previous game finished! Preparing the next shared selection session...";
+
+ $("matchCountdown").textContent="40";
+
+ updateSelection();
+
+ /*
+   All players independently request the shared Firestore deadline.
+   Firestore transaction makes them use the same new 40-second session.
+ */
+ if(user&&$("playerName").value.trim()){
+
+  beginSelection().catch(e=>{
+
+   $("matchStatus").textContent=
+    "Next game countdown failed: "+friendlyError(e);
+
+  });
+
+ }else{
+
+  nextRoundTransitionStarted=false;
+
+ }
+
+}
+
+/* --------------------------------------------------
    REALTIME ROOM LISTENERS
 -------------------------------------------------- */
 
@@ -1381,6 +1478,22 @@ function listenRoom(){
   if(roomData.gameStarted)autoStartDone=true;
 
   render();
+
+  /*
+    IMPORTANT:
+    Wait for the Worker to confirm settlement before
+    sending players to the next game.
+  */
+  if(
+   roomData.gameWon===true&&
+   roomData.settled===true
+  ){
+
+   startNextGameSelection();
+
+   return;
+
+  }
 
   checkWinner();
 
@@ -1507,6 +1620,7 @@ async function leaveGame(){
   isHost=false;
   autoStartDone=false;
   assignedRoomBusy=false;
+  nextRoundTransitionStarted=false;
 
   $("matchStatus").textContent=
    "You left the waiting game. Refund, if any, was handled by the server.";
