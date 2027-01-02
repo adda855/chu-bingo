@@ -22,7 +22,7 @@ button:disabled{opacity:.45}
 .match-time{font-size:30px;color:#ffd32a;font-weight:bold}
 .selection-summary{background:#101844;border-radius:12px;padding:12px;margin:12px 0}
 .number-grid{display:grid;grid-template-columns:repeat(10,minmax(0,1fr));gap:5px;margin:12px 0}
-.number{padding:9px 2px;background:#fff;color:#17204c;border-radius:6px;font-size:14px;font-weight:bold;min-width:0;margin:0}
+.number{padding:7px 2px;background:#fff;color:#17204c;border-radius:6px;font-size:13px;font-weight:bold;min-width:0;margin:0}
 .number.selected{background:#19c96b;color:white;outline:2px solid #fff}
 .number-grid{position:relative;z-index:2;touch-action:manipulation}
 .number-grid .number{position:relative;z-index:3;pointer-events:auto;cursor:pointer;-webkit-tap-highlight-color:transparent}
@@ -36,21 +36,13 @@ button:disabled{opacity:.45}
 .history{display:flex;gap:5px;flex-wrap:wrap;justify-content:center}
 .history span{background:#333b78;padding:6px 8px;border-radius:6px}
 .big{font-size:48px;font-weight:bold}
-/* Separate player-visible bonus indicators above the Bingo cards. */
-.bonus-display{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:14px 0 12px;text-align:center;width:100%}
-.bonus-item{background:linear-gradient(145deg,#202d72,#101844);border:1px solid #7182df;border-radius:11px;padding:10px 5px;min-width:0;box-shadow:0 3px 10px #0003}
-.bonus-label{font-size:10px;letter-spacing:.45px;color:#dce3ff;font-weight:bold;white-space:nowrap}
-.bonus-value{font-size:clamp(12px,3.6vw,19px);font-weight:bold;color:#ffd32a;margin-top:6px;line-height:1.2;overflow-wrap:anywhere}
-.bonus-note{grid-column:1/-1;font-size:10px;color:#cbd5ff;line-height:1.35;margin-top:0}
-
-.mini-toggle{background:#263778;color:#fff;border:1px solid #8293ef;border-radius:8px;padding:7px 10px;font-size:12px;cursor:pointer;margin:4px 0}
-.bonus-display.minimized .bonus-item,.bonus-display.minimized .bonus-note{display:none}
-.bonus-mini-bar,.number-mini-bar{display:none;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;background:#101844;border:1px solid #7182df;border-radius:10px;padding:9px 10px;margin:7px 0;color:#ffd32a;font-size:12px;font-weight:bold}
-.bonus-display.minimized .bonus-mini-bar{display:flex}
-.number-area.minimized #numberGrid{display:none}
-.number-area.minimized .number-mini-bar{display:flex}
-@media(max-width:450px){.bonus-display{gap:5px;margin:10px 0}.bonus-item{padding:9px 2px;border-radius:9px}.bonus-label{font-size:8px;letter-spacing:0}.bonus-value{font-size:clamp(11px,3.2vw,14px);margin-top:5px}.bonus-note{font-size:9px}}
-@media(max-width:450px){.number-grid{grid-template-columns:repeat(5,minmax(0,1fr))}.number{padding:11px 2px}.wrap{padding:8px}.panel{padding:11px}}
+/* Compact always-visible bonus strip above number selection. */
+.bonus-display{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:nowrap;width:100%;margin:10px 0 12px;padding:9px 11px;background:#101844;border:1px solid #7182df;border-radius:10px;text-align:center}
+.bonus-item{flex:1;min-width:0}
+.bonus-label{font-size:9px;letter-spacing:.25px;color:#dce3ff;font-weight:bold;white-space:nowrap}
+.bonus-value{font-size:clamp(11px,3.2vw,16px);font-weight:bold;color:#ffd32a;margin-top:4px;line-height:1.2;overflow-wrap:anywhere}
+.bonus-note{display:none}
+@media(max-width:450px){.bonus-display{gap:4px;padding:8px 5px;margin:8px 0 10px}.bonus-label{font-size:8px;letter-spacing:0}.bonus-value{font-size:clamp(10px,3vw,13px);margin-top:3px}}
 .support-fab{position:fixed;right:12px;bottom:12px;z-index:9999;background:#ffd32a;color:#111;border-radius:24px;padding:12px 16px;font-weight:bold;text-decoration:none;box-shadow:0 3px 12px #0008}
 
 </style>
@@ -63,13 +55,11 @@ button:disabled{opacity:.45}
 <h2>Play CHU Bingo</h2>
 <p class="small">Find players automatically. No room codes to enter or share. Enter your name and choose your lucky numbers.</p>
 <input id="playerName" maxlength="30" placeholder="Enter your player name">
-<div class="bonus-display minimized" id="bonusDisplay" aria-label="CHU Bingo bonus information">
- <div class="bonus-mini-bar"><span>🎁 BONUS <span id="bonusMiniWindow">12:00–4:00</span></span><span>1,000 ETB · <span id="bonusMiniCountdown">--:--:--</span></span><button type="button" class="mini-toggle" id="bonusExpandBtn">Expand</button></div>
- <button type="button" class="mini-toggle" id="bonusMinimizeBtn">− Minimize Bonus</button>
+<div class="bonus-display" id="bonusDisplay" aria-label="CHU Bingo bonus information">
  <div class="bonus-item"><div class="bonus-label">BONUS TIME</div><div class="bonus-value" id="bonusWindow">12:00–4:00</div></div>
  <div class="bonus-item"><div class="bonus-label">TIME LEFT</div><div class="bonus-value" id="bonusCountdown">--:--:--</div></div>
  <div class="bonus-item"><div class="bonus-label">BONUS PRIZE</div><div class="bonus-value">1,000 ETB</div></div>
- <div class="bonus-note">Ethiopian clock · Jackpot eligibility requires more than 25 participating players during the bonus window.</div>
+</div>
 <div class="selection-summary">
 <h3>🎯 Choose Your Lucky Numbers</h3>
 <p class="small">Select up to 5 numbers from 1 to 500. Each selected number gives you one Bingo card. Tap again to remove a selection.</p>
@@ -78,10 +68,7 @@ button:disabled{opacity:.45}
 <p class="small">Maximum 5 Bingo cards per player. 20 ETB per selected number. No charge while waiting.</p>
 <button class="secondary" id="clearNumbers">Clear Selection</button>
 </div>
-<div class="number-area minimized" id="numberArea">
-<button type="button" class="mini-toggle" id="numberMinimizeBtn" style="display:none">− Minimize Number Table</button>
-<div class="number-mini-bar"><span id="numberMiniSummary">Selected: 0 · Total: 0 ETB</span><button type="button" class="mini-toggle" id="numberExpandBtn">Expand Numbers</button></div>
-<div id="numberGrid" class="number-grid"></div></div>
+<div class="number-area" id="numberArea"><div id="numberGrid" class="number-grid"></div></div>
 <div class="match-box">
 <h3>⚡ Automatic Matchmaking</h3>
 <p class="small">The system waits 40 seconds, then matches available players. At least two players are required.</p>
@@ -154,7 +141,6 @@ async function workerCall(path,data){
 function updateSelection(){
  $("selectedCount").textContent="Selected: "+selectedNumbers.length;
  $("totalCost").textContent=(selectedNumbers.length*PRICE)+" ETB";
- $("numberMiniSummary").textContent="Selected: "+selectedNumbers.length+" · Total: "+(selectedNumbers.length*PRICE)+" ETB";
  document.querySelectorAll(".number").forEach(b=>{
   b.classList.toggle("selected",selectedNumbers.includes(Number(b.dataset.number)));
   // Do not disable the lucky-number grid while the player is entering a name
@@ -484,14 +470,8 @@ function updateBonusDisplay(){
  const mm=String(Math.floor(seconds/60)).padStart(2,"0"),ss=String(seconds%60).padStart(2,"0");
  $("bonusWindow").textContent=inside?"LIVE NOW":"12:00–4:00";
  $("bonusCountdown").textContent=(inside?"Ends in ":"Starts in ")+hh+":"+mm+":"+ss;
- $("bonusMiniWindow").textContent=inside?"LIVE NOW":"12:00–4:00";
- $("bonusMiniCountdown").textContent=hh+":"+mm+":"+ss;
 }
 updateBonusDisplay();setInterval(updateBonusDisplay,1000);
-$("bonusMinimizeBtn").addEventListener("click",()=>$("bonusDisplay").classList.add("minimized"));
-$("bonusExpandBtn").addEventListener("click",()=>$("bonusDisplay").classList.remove("minimized"));
-$("numberMinimizeBtn").addEventListener("click",()=>$("numberArea").classList.add("minimized"));
-$("numberExpandBtn").addEventListener("click",()=>$("numberArea").classList.remove("minimized"));
 
 function cardValue(card,c,r){return card?.cols?.[["B","I","N","G","O"][c]]?.[r]}
 function getPlayerCards(p){return Array.isArray(p.cards)&&p.cards.length?p.cards:p.card?[p.card]:[]}
