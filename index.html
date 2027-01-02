@@ -1,4 +1,3 @@
-
 <!doctype html>
 <html lang="en">
 <head>
@@ -8,7 +7,7 @@
 
 <style>
 *{box-sizing:border-box}
-body{margin:0;background:#0b1238;color:white;font-family:Arial,sans-serif;text-align:center}
+body{margin:0;background:#0b1238;color:white;font-family:Arial,sans-serif;text-align:center;padding-bottom:125px}
 header{background:#11194a;padding:17px;font-size:23px;font-weight:bold}
 .wrap{max-width:950px;margin:auto;padding:12px}
 .panel{background:#171f59;padding:16px;border-radius:14px;margin:12px 0}
@@ -73,10 +72,50 @@ button:disabled{opacity:.45}
 }
 
 .support-fab{
- position:fixed;right:12px;bottom:12px;z-index:9999;
+ position:fixed;right:12px;bottom:135px;z-index:9999;
  background:#ffd32a;color:#111;border-radius:24px;
  padding:12px 16px;font-weight:bold;text-decoration:none;
  box-shadow:0 3px 12px #0008
+}
+
+/* CHU BINGO PUBLIC BONUS ANNOUNCEMENT */
+#bonusBottomBar{
+ position:fixed;
+ bottom:0;
+ left:0;
+ width:100%;
+ z-index:9998;
+ background:linear-gradient(120deg,#25105c,#11194a);
+ border-top:2px solid #ffd32a;
+ padding:10px 8px calc(10px + env(safe-area-inset-bottom));
+ text-align:center;
+ box-shadow:0 -3px 15px #0009;
+}
+.bonus-heading{
+ color:#ffd32a;
+ font-size:17px;
+ font-weight:bold;
+}
+.bonus-schedule{
+ color:white;
+ font-size:20px;
+ font-weight:bold;
+ margin-top:4px;
+}
+.bonus-clock-label{
+ color:#cbd5ff;
+ font-size:11px;
+}
+.bonus-jackpot{
+ color:#ffd32a;
+ font-size:19px;
+ font-weight:bold;
+ margin-top:5px;
+}
+.bonus-note{
+ color:white;
+ font-size:11px;
+ margin-top:3px;
 }
 </style>
 </head>
@@ -148,6 +187,15 @@ button:disabled{opacity:.45}
 
 </main>
 
+<!-- PUBLIC BONUS TIME DISPLAY -->
+<div id="bonusBottomBar">
+ <div class="bonus-heading">🎁 CHU BINGO BONUS TIME</div>
+ <div class="bonus-schedule">BONUS HOURS: 12:00 – 4:00</div>
+ <div class="bonus-clock-label">Ethiopian Clock</div>
+ <div class="bonus-jackpot">🏆 1,000 ETB JACKPOT</div>
+ <div class="bonus-note">Special evening bonus for eligible players!</div>
+</div>
+
 <a class="support-fab" href="tel:+251900676466" aria-label="Call CHU Bingo customer support">☎ Support</a>
 
 <script type="module">
@@ -203,7 +251,6 @@ let autoStartBusy=false;
 let autoStartDone=false;
 let searchStartedAt=0;
 
-/* NEW: prevents duplicate next-round transitions */
 let nextRoundTransitionStarted=false;
 
 const lobbyRef=()=>doc(db,"matchmaking","global");
@@ -240,9 +287,7 @@ async function workerCall(path,data){
  return result;
 }
 
-/* --------------------------------------------------
-   SHARED FIRESTORE COUNTDOWN
--------------------------------------------------- */
+/* SHARED FIRESTORE COUNTDOWN */
 
 async function getSharedSelectionDeadline(){
 
@@ -343,15 +388,14 @@ function createNumberGrid(){
   });
 
   fragment.appendChild(b);
+
  }
 
  grid.appendChild(fragment);
  updateSelection();
 }
 
-/* --------------------------------------------------
-   START OR JOIN SHARED COUNTDOWN
--------------------------------------------------- */
+/* START OR JOIN SHARED COUNTDOWN */
 
 async function beginSelection(){
 
@@ -363,7 +407,6 @@ async function beginSelection(){
   return;
  }
 
- /* A fresh selection session can now begin */
  nextRoundTransitionStarted=false;
 
  selectionOpen=true;
@@ -648,9 +691,7 @@ async function openAlreadyJoinedRoom(code,playerData){
 
 }
 
-/* --------------------------------------------------
-   AUTOMATIC MATCHMAKING
--------------------------------------------------- */
+/* AUTOMATIC MATCHMAKING */
 
 async function findMatch(){
 
@@ -884,9 +925,7 @@ async function cancelSearch(){
 
 $("cancelSearch").addEventListener("click",cancelSearch);
 
-/* --------------------------------------------------
-   CREATE MATCH ROOM
--------------------------------------------------- */
+/* CREATE MATCH ROOM */
 
 async function formMatchIfReady(){
 
@@ -960,9 +999,7 @@ async function formMatchIfReady(){
 
 }
 
-/* --------------------------------------------------
-   JOIN GAME THROUGH EXISTING WORKER
--------------------------------------------------- */
+/* JOIN GAME THROUGH EXISTING WORKER */
 
 async function completeMatchJoin(code){
 
@@ -1058,9 +1095,7 @@ async function completeMatchJoin(code){
 
 }
 
-/* --------------------------------------------------
-   BINGO CARDS
--------------------------------------------------- */
+/* BINGO CARDS */
 
 function cardValue(card,c,r){
 
@@ -1157,9 +1192,7 @@ function renderBingoCard(card,calls,index,luckyNumber){
 
 }
 
-/* --------------------------------------------------
-   PRIVATE PLAYER VIEW
--------------------------------------------------- */
+/* PRIVATE PLAYER VIEW */
 
 function render(){
 
@@ -1278,9 +1311,7 @@ function render(){
 
 }
 
-/* --------------------------------------------------
-   START GAME
--------------------------------------------------- */
+/* START GAME */
 
 async function checkAutoStart(){
 
@@ -1367,9 +1398,7 @@ async function checkWinner(){
 
 }
 
-/* --------------------------------------------------
-   AUTOMATIC NEXT GAME
--------------------------------------------------- */
+/* AUTOMATIC NEXT GAME */
 
 function startNextGameSelection(){
 
@@ -1384,20 +1413,10 @@ function startNextGameSelection(){
  $("status").textContent=
   "🎉 Previous game settled! Preparing the next game...";
 
- /*
-   Keep the player's existing lucky numbers.
-   The player can change them during the next selection session.
- */
  const previousNumbers=[...selectedNumbers];
 
- /*
-   Stop all listeners and timers belonging to the old room.
- */
  cleanup();
 
- /*
-   Clear the previous game from local memory.
- */
  roomId=null;
  roomData=null;
  playerDocs=[];
@@ -1416,14 +1435,8 @@ function startNextGameSelection(){
  selectionOpen=false;
  selectionEndsAt=0;
 
- /*
-   Restore the player's previous selections.
- */
  selectedNumbers=previousNumbers;
 
- /*
-   Return everyone to the selection screen.
- */
  $("roomPanel").classList.add("hidden");
  $("entryPanel").classList.remove("hidden");
 
@@ -1438,10 +1451,6 @@ function startNextGameSelection(){
 
  updateSelection();
 
- /*
-   All players independently request the shared Firestore deadline.
-   Firestore transaction makes them use the same new 40-second session.
- */
  if(user&&$("playerName").value.trim()){
 
   beginSelection().catch(e=>{
@@ -1459,9 +1468,7 @@ function startNextGameSelection(){
 
 }
 
-/* --------------------------------------------------
-   REALTIME ROOM LISTENERS
--------------------------------------------------- */
+/* REALTIME ROOM LISTENERS */
 
 function listenRoom(){
 
@@ -1479,11 +1486,6 @@ function listenRoom(){
 
   render();
 
-  /*
-    IMPORTANT:
-    Wait for the Worker to confirm settlement before
-    sending players to the next game.
-  */
   if(
    roomData.gameWon===true&&
    roomData.settled===true
@@ -1523,9 +1525,7 @@ function listenRoom(){
 
 }
 
-/* --------------------------------------------------
-   NUMBER CALLING
--------------------------------------------------- */
+/* NUMBER CALLING */
 
 async function callNumber(){
 
@@ -1587,9 +1587,7 @@ function syncAutoCall(){
 
 $("callBtn").addEventListener("click",callNumber);
 
-/* --------------------------------------------------
-   LEAVE GAME AND CLEANUP
--------------------------------------------------- */
+/* LEAVE GAME AND CLEANUP */
 
 async function leaveGame(){
 
@@ -1665,9 +1663,7 @@ function cleanup(){
 
 $("leaveBtn").addEventListener("click",leaveGame);
 
-/* --------------------------------------------------
-   FIREBASE AUTHENTICATION
--------------------------------------------------- */
+/* FIREBASE AUTHENTICATION */
 
 onAuthStateChanged(auth,async u=>{
 
