@@ -1,3 +1,4 @@
+
 <!doctype html>
 <html lang="en">
 <head>
@@ -61,6 +62,55 @@ button:disabled{opacity:.45}
 .history span{background:#333b78;padding:6px 8px;border-radius:6px}
 .big{font-size:48px;font-weight:bold}
 
+/* COMPACT PUBLIC BONUS DISPLAY */
+.bonus-display{
+ display:grid;
+ grid-template-columns:repeat(3,minmax(0,1fr));
+ gap:7px;
+ margin:12px 0 16px;
+}
+.bonus-box{
+ min-width:0;
+ background:linear-gradient(145deg,#25105c,#11194a);
+ border:1px solid #6654b8;
+ border-radius:10px;
+ padding:10px 4px;
+ box-shadow:0 3px 9px #0004;
+}
+.bonus-box:first-child{border-color:#ffd32a}
+.bonus-box:last-child{border-color:#ffd32a}
+.bonus-label{
+ color:#cbd5ff;
+ font-size:10px;
+ font-weight:bold;
+ letter-spacing:.4px;
+ margin-bottom:5px;
+}
+.bonus-value{
+ color:#ffd32a;
+ font-size:clamp(13px,3.5vw,19px);
+ font-weight:bold;
+ overflow-wrap:anywhere;
+}
+.bonus-sub{
+ color:#cbd5ff;
+ font-size:9px;
+ margin-top:4px;
+}
+.bonus-title{
+ color:#ffd32a;
+ font-size:15px;
+ font-weight:bold;
+ margin:0 0 8px;
+}
+
+.support-fab{
+ position:fixed;right:12px;bottom:25px;z-index:9999;
+ background:#ffd32a;color:#111;border-radius:24px;
+ padding:12px 16px;font-weight:bold;text-decoration:none;
+ box-shadow:0 3px 12px #0008
+}
+
 @media(max-width:450px){
  .number-grid{grid-template-columns:repeat(5,minmax(0,1fr))}
  .number-grid .number{padding:11px 2px}
@@ -69,53 +119,11 @@ button:disabled{opacity:.45}
  .players{grid-template-columns:minmax(0,1fr)}
  .bingo-card{max-width:260px;padding:5px}
  .cell{font-size:12px}
-}
-
-.support-fab{
- position:fixed;right:12px;bottom:135px;z-index:9999;
- background:#ffd32a;color:#111;border-radius:24px;
- padding:12px 16px;font-weight:bold;text-decoration:none;
- box-shadow:0 3px 12px #0008
-}
-
-/* CHU BINGO PUBLIC BONUS ANNOUNCEMENT */
-#bonusBottomBar{
- position:fixed;
- bottom:0;
- left:0;
- width:100%;
- z-index:9998;
- background:linear-gradient(120deg,#25105c,#11194a);
- border-top:2px solid #ffd32a;
- padding:10px 8px calc(10px + env(safe-area-inset-bottom));
- text-align:center;
- box-shadow:0 -3px 15px #0009;
-}
-.bonus-heading{
- color:#ffd32a;
- font-size:17px;
- font-weight:bold;
-}
-.bonus-schedule{
- color:white;
- font-size:20px;
- font-weight:bold;
- margin-top:4px;
-}
-.bonus-clock-label{
- color:#cbd5ff;
- font-size:11px;
-}
-.bonus-jackpot{
- color:#ffd32a;
- font-size:19px;
- font-weight:bold;
- margin-top:5px;
-}
-.bonus-note{
- color:white;
- font-size:11px;
- margin-top:3px;
+ .bonus-display{gap:5px}
+ .bonus-box{padding:9px 3px;border-radius:8px}
+ .bonus-label{font-size:9px}
+ .bonus-value{font-size:13px}
+ .bonus-sub{font-size:8px}
 }
 </style>
 </head>
@@ -180,21 +188,41 @@ button:disabled{opacity:.45}
 <div id="history" class="history">No numbers called yet</div>
 </div>
 
+<!-- THREE SEPARATE BONUS DISPLAYS -->
+<div class="bonus-title">🎁 CHU BINGO SPECIAL BONUS</div>
+
+<div class="bonus-display">
+
+ <div class="bonus-box">
+  <div class="bonus-label">BONUS HOURS</div>
+  <div class="bonus-value">12:00–4:00</div>
+  <div class="bonus-sub">Ethiopian clock</div>
+ </div>
+
+ <div class="bonus-box">
+  <div class="bonus-label" id="bonusTimeLabel">STARTS IN</div>
+  <div class="bonus-value" id="bonusTimeLeft">--:--:--</div>
+  <div class="bonus-sub">Live countdown</div>
+ </div>
+
+ <div class="bonus-box">
+  <div class="bonus-label">BONUS PRIZE</div>
+  <div class="bonus-value">🏆 1,000 ETB</div>
+  <div class="bonus-sub">Special jackpot</div>
+ </div>
+
+</div>
+
+<p class="small">
+Special evening bonus. Eligibility requires more than 25 participating players during the bonus window.
+</p>
+
 <h2>Players and Bingo Cards</h2>
 <div id="players" class="players"></div>
 <p class="small">15% commission goes to CHU Bingo. 85% goes to the verified winner.</p>
 </section>
 
 </main>
-
-<!-- PUBLIC BONUS TIME DISPLAY -->
-<div id="bonusBottomBar">
- <div class="bonus-heading">🎁 CHU BINGO BONUS TIME</div>
- <div class="bonus-schedule">BONUS HOURS: 12:00 – 4:00</div>
- <div class="bonus-clock-label">Ethiopian Clock</div>
- <div class="bonus-jackpot">🏆 1,000 ETB JACKPOT</div>
- <div class="bonus-note">Special evening bonus for eligible players!</div>
-</div>
 
 <a class="support-fab" href="tel:+251900676466" aria-label="Call CHU Bingo customer support">☎ Support</a>
 
@@ -252,6 +280,80 @@ let autoStartDone=false;
 let searchStartedAt=0;
 
 let nextRoundTransitionStarted=false;
+
+/* BONUS COUNTDOWN */
+let bonusClockTimer=null;
+
+function updateBonusClock(){
+
+ const formatter=new Intl.DateTimeFormat("en-GB",{
+  timeZone:"Africa/Addis_Ababa",
+  hour:"2-digit",
+  minute:"2-digit",
+  second:"2-digit",
+  hourCycle:"h23"
+ });
+
+ const parts=formatter.formatToParts(new Date());
+
+ const values={};
+
+ parts.forEach(p=>{
+  if(p.type!=="literal")values[p.type]=Number(p.value);
+ });
+
+ const secondsNow=
+  values.hour*3600+
+  values.minute*60+
+  values.second;
+
+ // Ethiopian clock 12:00 = Addis Ababa 18:00
+ // Ethiopian clock 4:00 = Addis Ababa 22:00
+ const bonusStart=18*3600;
+ const bonusEnd=22*3600;
+
+ let remaining;
+ let label;
+
+ if(secondsNow>=bonusStart&&secondsNow<bonusEnd){
+
+  remaining=bonusEnd-secondsNow;
+  label="BONUS ENDS IN";
+
+ }else if(secondsNow<bonusStart){
+
+  remaining=bonusStart-secondsNow;
+  label="STARTS IN";
+
+ }else{
+
+  remaining=86400-secondsNow+bonusStart;
+  label="STARTS IN";
+
+ }
+
+ const hours=Math.floor(remaining/3600);
+ const minutes=Math.floor((remaining%3600)/60);
+ const seconds=remaining%60;
+
+ $("bonusTimeLabel").textContent=label;
+
+ $("bonusTimeLeft").textContent=
+  String(hours).padStart(2,"0")+":"+
+  String(minutes).padStart(2,"0")+":"+
+  String(seconds).padStart(2,"0");
+
+}
+
+function startBonusClock(){
+
+ updateBonusClock();
+
+ if(bonusClockTimer)clearInterval(bonusClockTimer);
+
+ bonusClockTimer=setInterval(updateBonusClock,1000);
+
+}
 
 const lobbyRef=()=>doc(db,"matchmaking","global");
 const roomRef=()=>doc(db,"rooms",roomId);
@@ -1700,6 +1802,9 @@ onAuthStateChanged(auth,async u=>{
 createNumberGrid();
 
 updateSelection();
+
+/* START PUBLIC BONUS CLOCK */
+startBonusClock();
 
 $("matchStatus").textContent=
  "Enter your name to start the shared 40-second selection.";
